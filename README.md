@@ -1,57 +1,45 @@
-___
-# DELETE THIS INSTRUCTIONS AND ADD AN INTRODUCTION ABOUT YOUR PROJECT
-___
+# AcademicFlow 🏫
+**Modernizing School Administration through Predictive Analytics and Dynamic Scheduling.**
 
-# eYY-co2060-project-template
+AcademicFlow is an academic-first management system designed to eliminate fragmented data silos. By moving beyond simple digitization, the platform introduces real-time timetable automation and predictive performance monitoring to foster proactive educational intervention.
 
-This is a sample repository you can use for your Software Systems Design Project. Once you followed these instructions, remove the text and add a brief introduction to here.
+---
 
-### Enable GitHub Pages
+## 🚀 Key Innovations
 
-You can put the things to be shown in GitHub pages into the _docs/_ folder. Both html and md file formats are supported. You need to go to settings and enable GitHub pages and select _main_ branch and _docs_ folder from the dropdowns, as shown in the below image.
+### 1. Dynamic Timetable & Relief Engine
+Replaces manual, error-prone scheduling.
+* **Conflict Detection:** Algorithmic validation of teacher, room, and subject availability.
+* **Automated Relief Assignment:** Instantly suggests available faculty when a teacher marks an absence, ensuring zero unsupervised periods.
 
-![image](https://user-images.githubusercontent.com/11540782/98789936-028d3600-2429-11eb-84be-aaba665fdc75.png)
+### 2. Predictive Progress Tracking (Dx Thinking)
+Moving from reactive "End-of-Term" reports to live data.
+* **Trend Analysis:** Automatically flags students with declining performance across multiple subjects.
+* **Feedback Retention:** Digital archival of qualitative teacher comments to ensure the "learning journey" isn't lost when physical papers are.
 
-### Special Configurations
+## 🛠 Project Scope
 
-These projects will be automatically added into [https://projects.ce.pdn.ac.lk](). If you like to show more details about your project on this site, you can fill the parameters in the file, _/docs/index.json_
+| Feature Category | Included | Out of Scope |
+| :--- | :--- | :--- |
+| **Academic** | Grading, Timetables, Attendance | National Board Integration |
+| **Operational** | Relief Management, User Roles | Financial/Tuition Processing |
+| **Technical** | Data Encryption, Web Access | Hardware Maintenance |
 
-```
-{
-  "title": "This is the title of the project",
-  "team": [
-    {
-      "name": "Team Member Name 1",
-      "email": "email@eng.pdn.ac.lk",
-      "eNumber": "E/yy/xxx"
-    },
-    {
-      "name": "Team Member Name 2",
-      "email": "email@eng.pdn.ac.lk",
-      "eNumber": "E/yy/xxx"
-    },
-    {
-      "name": "Team Member Name 3",
-      "email": "email@eng.pdn.ac.lk",
-      "eNumber": "E/yy/xxx"
-    }
-  ],
-  "supervisors": [
-    {
-      "name": "Dr. Supervisor 1",
-      "email": "email@eng.pdn.ac.lk"
-    },
-    {
-      "name": "Supervisor 2",
-      "email": "email@eng.pdn.ac.lk"
-    }
-  ],
-  "tags": ["Web", "Software Systems", "CO2060"]
-}
-```
+## 👥 Stakeholders
+- **Administrators:** Strategic oversight and master schedule control.
+- **Teachers:** Efficient grading and daily schedule visibility.
+- **Students/Parents:** Real-time GPA tracking and instant schedule updates.
 
-Once you filled this _index.json_ file, please verify the syntax is correct. (You can use [this](https://jsonlint.com/) tool).
+## 🏗 Technical Overview
+* **Role-Based Access Control (RBAC):** Tiered permissions for data integrity.
+* **Real-time Synchronization:** Schedule updates reflect across all dashboards in under 2 seconds.
+* **Encryption:** AES-256 standards for all sensitive student academic records.
 
-### Page Theme
+## 📈 Roadmap
+- **Phase 01:** Requirements Exploration & Dx Analysis [Current]
+- **Phase 02:** Database Architecture & Timetable Logic
+- **Phase 03:** Dashboard UI/UX Development
+- **Phase 04:** Predictive Algorithm Deployment & Beta Testing
 
-A custom theme integrated with this GitHub Page, which is based on [github.com/cepdnaclk/eYY-project-theme](https://github.com/cepdnaclk/eYY-project-theme). If you like to remove this default theme, you can remove the file, _docs/\_config.yml_ and use HTML based website.
+---
+*Developed as part of the Phase 01 Deliverable for School Management Digital Transformation.*
