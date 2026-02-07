@@ -223,35 +223,7 @@ export function TeacherDashboard() {
   return (
     <div className="min-h-screen bg-gray-50" style={{ fontFamily: 'Inter, sans-serif' }}>
       <div className="flex max-w-[1440px] mx-auto">
-        {/* Column 1 - Slim Navigation Sidebar */}
-        <div className="w-20 bg-gradient-to-b from-[#1e3a8a] to-[#1e40af] p-4 flex flex-col items-center space-y-6 shadow-lg">
-          <div className="w-12 h-12 bg-white/10 rounded-xl flex items-center justify-center mb-4">
-            <GraduationCap className="h-6 w-6 text-white" />
-          </div>
-          
-          <Separator className="bg-white/20" />
-          
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveNav(item.id)}
-                className={`group relative w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
-                  activeNav === item.id
-                    ? 'bg-white text-[#1e3a8a] shadow-lg'
-                    : 'bg-white/10 text-white hover:bg-white/20'
-                }`}
-                title={item.label}
-              >
-                <Icon className="h-5 w-5" />
-                <span className="absolute left-full ml-4 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+
 
         {/* Column 2 - Daily Schedule */}
         <div className="w-80 bg-white border-r border-gray-200 p-6 overflow-y-auto">

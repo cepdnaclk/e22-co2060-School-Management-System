@@ -10,10 +10,20 @@ export function LoginPage({ onLogin }) {
   const [password, setPassword] = useState('');
 
   const handleLogin = (e) => {
-    e.preventDefault();
-    // This function is passed from App.jsx to 'unlock' the dashboard
-    onLogin(); 
-  };
+  e.preventDefault();
+  
+  // Logic: Determine role based on input (Simple version for project demo)
+  let assignedRole = 'student'; // default
+  
+  if (email.includes('teacher')) {
+    assignedRole = 'teacherDash';
+  } else if (email.includes('admin')) {
+    assignedRole = 'principal';
+  }
+
+  // Call the parent function with the determined role
+  onLogin(assignedRole);
+};
 
   return (
     // fixed inset-0 makes it cover the whole screen, ignoring the Navbar

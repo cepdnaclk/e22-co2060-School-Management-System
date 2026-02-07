@@ -10,17 +10,38 @@ import { TeacherDashboard } from '@/app/components/TeacherDashboard';
 import { AdminUserManagement } from '@/app/components/AdminUserManagement';
 
 // 1. Remove 'loginpage' from here—the login is a "gate", not a dashboard page
-type View = 'student' | 'enhanced' | 'teacher' | 'teacherDash' | 'mobile' | 'principal' | 'homeroom' | 'admin';
+type View = 'student' | 'enhanced' | 'teacher' | 'teacherDash' | 'mobile' | 'principal' | 'homeroom' | 'admin' | 'analytics';
 
 export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  
+  // const [isLoggedIn, setIsLoggedIn] = useState(false);
   
   // 2. Change the default from 'loginpage' to 'homeroom'
   const [currentView, setCurrentView] = useState<View>('homeroom');
 
   // Logic: Show the "Gate" (Login Page) if not logged in
-  if (!isLoggedIn) {
-    return <LoginPage onLogin={() => setIsLoggedIn(true)} />;
+  const [user, setUser] = useState<{ isLoggedIn: boolean; role: string | null }>({
+    isLoggedIn: false,
+    role: null,
+  });
+
+  // 2. The Login Handler
+  // This is passed to the LoginPage and called when the button is clicked
+  const handleLogin = (role: string) => {
+    setUser({
+      isLoggedIn: true,
+      role: role, // e.g., 'student', 'teacherDash', or 'principal'
+    });
+  };
+
+  // 3. The Logout Handler
+  const handleLogout = () => {
+    setUser({ isLoggedIn: false, role: null });
+  };
+
+  // 4. Guard Logic: If not logged in, show ONLY the login page
+  if (!user.isLoggedIn) {
+    return <LoginPage onLogin={handleLogin} />;
   }
 
   // Logic: Show the "Rooms" (Dashboards) if logged in
@@ -33,18 +54,30 @@ export default function App() {
       case 'student': return <StudentDashboard />;
       case 'teacher': return <TeacherGrading />;
       case 'admin': return <AdminUserManagement />;
+      case 'analytics': // 2. Add this new case
+      return <EnhancedStudentDashboard />;
       default: return <HomeroomManagement />;
     }
   };
-  
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Navbar gets the setView tool to change currentView */}
-      <Navbar currentView={currentView} setView={setCurrentView} />
-
-      <main className="max-w-[1600px] mx-auto p-6">
-        {renderView()}
+      <Navbar 
+        currentView={user.role} 
+        setView={(v) => setUser({...user, role: v})} 
+        onLogout={handleLogout} 
+      />
+      
+      <main className="p-6">
+        {user.role === 'homeroom' && <HomeroomManagement />}
+        {user.role === 'teacherDash' && <TeacherDashboard />}
+        {user.role === 'principal' && <PrincipalDashboard />}
+        {user.role === 'student' && <StudentDashboard />}
+        {user.role === 'analytics' && <EnhancedStudentDashboard />}
+        {user.role === 'admin' && <AdminUserManagement />}
       </main>
     </div>
+    
   );
 }

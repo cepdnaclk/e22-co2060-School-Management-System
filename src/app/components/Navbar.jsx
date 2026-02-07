@@ -1,14 +1,17 @@
-import { GraduationCap, Bell, User, Shield } from 'lucide-react';
+// Add 'LogOut' inside the curly braces
+import { GraduationCap, Bell, User, Shield, TrendingUp, LogOut } from 'lucide-react';
 
-export function Navbar({ currentView, setView }) {
+export function Navbar({ currentView, setView ,onLogout}) {
   
   // We added 'principal' to this list!
   const navItems = [
     { id: 'homeroom', name: 'Homeroom' },
     { id: 'teacherDash', name: 'Teacher' },
-    { id: 'principal', name: 'Principal' }, // <--- New Page Added
+    { id: 'principal', name: 'Principal' },
     { id: 'student', name: 'Student' },
     { id: 'admin', name: 'Admin' },
+    { id: 'analytics', name: 'Performance' },
+
   ];
 
   return (
@@ -51,14 +54,23 @@ export function Navbar({ currentView, setView }) {
 
           {/* Right Side Icons */}
           <div className="flex items-center gap-4">
+            <button 
+              onClick={onLogout}
+              className="flex items-center gap-2 text-sm text-red-600 hover:bg-red-50 px-2 py-1.5 rounded-lg transition-colors mr-2"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden lg:inline font-medium">Logout</span>
+            </button>
             <Bell className="h-5 w-5 text-gray-400 cursor-pointer hover:text-gray-600" />
             <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-semibold cursor-pointer text-xs">
               PR
             </div>
+
           </div>
 
         </div>
       </div>
+      
     </nav>
   );
 }
