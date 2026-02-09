@@ -8,7 +8,7 @@ const weekSchedule = [
   { day: 'Tue', date: '14', classes: ['Chemistry 10:00', 'History 13:00'] },
   { day: 'Wed', date: '15', classes: ['Math 9:00', 'English 11:00', 'Art 15:00'] },
   { day: 'Thu', date: '16', classes: ['Physics 10:00', 'Chemistry 14:00'] },
-  { day: 'Fri', date: '17', classes: ['Math 9:00', 'History 11:00'] },
+  { day: 'Fri', date: '18', classes: ['Math 9:00', 'History 11:00'] },
 ];
 
 const upcomingDeadlines = [
