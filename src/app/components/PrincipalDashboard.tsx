@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom'; // 1. Import Router Hook
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { Calendar, Users, BookOpen, Settings, TrendingUp, Bell, Loader2, Plus, Search, Save, Download, AlertCircle, ChevronRight, Award, CheckCircle, ChevronLeft, Trash2, UserPlus, AlertTriangle } from 'lucide-react';
+import { Calendar, Users, BookOpen, Settings, TrendingUp,Shield ,Bell, Loader2, Plus, Search, Save, Download, AlertCircle, ChevronRight, Award, CheckCircle, ChevronLeft, Trash2, UserPlus, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Button } from '@/app/components/ui/button';
 import { Badge } from '@/app/components/ui/badge';
@@ -470,7 +470,24 @@ const handleClassClick = (classId: string) => {
         <div className="flex max-w-[1920px] mx-auto">
           
           {/* Left Sidebar */}
+          
           <div className="w-80 bg-white border-r border-gray-200 p-6 space-y-6 hidden md:block">
+            <CardContent className="pt-4 space-y-3">
+                {/* ... Session info ... */}
+                
+                {/* Add THIS Button */}
+                <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full mt-2 text-xs border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100" 
+                    onClick={() => navigate('/accounts')}
+                >
+                    <Shield className="h-3 w-3 mr-2" /> Manage Accounts
+                </Button>
+
+                <Separator className="my-2"/>
+                
+            </CardContent>
             <Card className="border border-gray-200 shadow-sm">
               <CardHeader className="pb-3 border-b border-gray-100">
                 <div className="flex items-center gap-2">

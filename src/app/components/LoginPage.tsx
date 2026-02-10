@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GraduationCap, Mail, Lock } from 'lucide-react';
+import { GraduationCap, Mail, Lock, AlertCircle, Loader2 } from 'lucide-react'; // Added AlertCircle & Loader2
 import { Button } from '@/app/components/ui/button';
 import { Input } from '@/app/components/ui/input';
 import { Label } from '@/app/components/ui/label';
@@ -8,25 +8,59 @@ import { Card, CardContent } from '@/app/components/ui/card';
 export function LoginPage({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
-  const handleLogin = (e) => {
-  e.preventDefault();
   
-  // Logic: Determine role based on input (Simple version for project demo)
-  let assignedRole = 'teacherDash'; // default
-  
-  if (email.includes('teacher')) {
-    assignedRole = 'teacherDash';
-  } else if (email.includes('admin')) {
-    assignedRole = 'principal';
-  }
+  // New State for Error Handling and Loading
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  // Call the parent function with the determined role
-  onLogin(assignedRole);
-};
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true); // Start loading
+    setError('');     // Clear previous errors
+
+    try {
+        // 1. Send data to Backend
+        const response = await fetch('http://localhost:8081/login', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email, password })
+        });
+
+        const data = await response.json();
+
+        // 2. Check Server Response
+        if (response.ok && data.status === "Success") {
+            // Save user info
+            localStorage.setItem('userRole', data.role);
+            localStorage.setItem('userName', data.name);
+
+            // 3. Navigate based on Role
+            if (data.role === 'principal') {
+                onLogin('principal'); 
+            } else if (data.role === 'teacher') {
+                onLogin('teacherDash'); 
+            }
+            else if (data.role === 'admin') {
+                onLogin('admin'); 
+            } 
+            else {
+                setError("Unknown user role detected.");
+            }
+        } else {
+            // Login Failed (Show error on screen)
+            setError(data.message || "Invalid email or password");
+        }
+    } catch (err) {
+        console.error("Login Error:", err);
+        setError("Unable to connect to server. Please try again.");
+    } finally {
+        setLoading(false); // Stop loading regardless of success/failure
+    }
+  };
 
   return (
-    // fixed inset-0 makes it cover the whole screen, ignoring the Navbar
     <div className="fixed inset-0 min-h-screen bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center p-4 z-[100]">
       <div className="w-full max-w-md">
         <Card className="border-0 shadow-2xl bg-white/95 backdrop-blur-sm">
@@ -43,6 +77,15 @@ export function LoginPage({ onLogin }) {
 
             {/* Login Form */}
             <form onSubmit={handleLogin} className="space-y-6">
+              
+              {/* ERROR MESSAGE BOX */}
+              {error && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 flex items-center gap-3 text-red-600 text-sm animate-in fade-in slide-in-from-top-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="email">Email Address</Label>
                 <div className="relative">
@@ -53,7 +96,10 @@ export function LoginPage({ onLogin }) {
                     placeholder="student@school.edu"
                     className="pl-10 py-6"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                        setEmail(e.target.value);
+                        setError(''); // Clear error when typing
+                    }}
                     required
                   />
                 </div>
@@ -69,7 +115,10 @@ export function LoginPage({ onLogin }) {
                     placeholder="••••••••"
                     className="pl-10 py-6"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                        setPassword(e.target.value);
+                        setError(''); // Clear error when typing
+                    }}
                     required
                   />
                 </div>
@@ -85,8 +134,19 @@ export function LoginPage({ onLogin }) {
                 </button>
               </div>
 
-              <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white py-6 text-lg font-semibold transition-all shadow-md">
-                Sign In
+              <Button 
+                type="submit" 
+                disabled={loading} // Disable button while loading
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white py-6 text-lg font-semibold transition-all shadow-md disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                    <div className="flex items-center gap-2">
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        Signing In...
+                    </div>
+                ) : (
+                    "Sign In"
+                )}
               </Button>
             </form>
 

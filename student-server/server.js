@@ -626,3 +626,72 @@ app.get('/teachers/available-for-homeroom', (req, res) => {
         res.json(results);
     });
 });
+// POST: Login Handler
+app.post('/login', (req, res) => {
+    const { email, password } = req.body;
+
+    const sql = "SELECT * FROM users WHERE email = ? AND password = ?";
+    
+    db.query(sql, [email, password], (err, data) => {
+        if (err) {
+            console.error("Login Error:", err);
+            return res.status(500).json({ message: "Server Error" });
+        }
+
+        if (data.length > 0) {
+            const user = data[0];
+            // Return success and the user's role so frontend knows where to redirect
+            return res.json({ 
+                status: "Success", 
+                role: user.role, 
+                name: user.name 
+            });
+        
+        } else {
+            return res.status(401).json({ message: "Invalid email or password" });
+        }
+    });
+});
+
+// --- USER ACCOUNT MANAGEMENT ---
+
+// GET: Fetch all users (for the Accounts Page)
+app.get('/users', (req, res) => {
+    const sql = "SELECT * FROM users ORDER BY role, name";
+    db.query(sql, (err, data) => {
+        if (err) return res.status(500).json(err);
+        res.json(data);
+    });
+});
+
+// POST: Add a new user account
+app.post('/users', (req, res) => {
+    const { name, email, password, role } = req.body;
+    
+    // Simple Validation
+    if (!email || !password || !role) {
+        return res.status(400).json({ message: "Email, Password, and Role are required." });
+    }
+
+    const sql = "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)";
+    
+    db.query(sql, [name, email, password, role], (err, result) => {
+        if (err) {
+            console.error(err);
+            if (err.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({ message: "Email already exists." });
+            }
+            return res.status(500).json(err);
+        }
+        res.json({ message: "User added successfully", id: result.insertId });
+    });
+});
+
+// DELETE: Remove a user account
+app.delete('/users/:id', (req, res) => {
+    const sql = "DELETE FROM users WHERE id = ?";
+    db.query(sql, [req.params.id], (err, result) => {
+        if (err) return res.status(500).json(err);
+        res.json({ message: "User deleted successfully" });
+    });
+});
