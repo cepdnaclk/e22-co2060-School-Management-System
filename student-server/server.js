@@ -236,9 +236,17 @@ app.get('/homeroom/:classId/absentees', (req, res) => {
 // --- STUDENT PLACEMENT ENDPOINTS ---
 
 // 1. GET: Fetch Unassigned Students (For the Sidebar)
+// GET: Fetch Unassigned Students (NULL class OR Generic Grade like 'Grade 10')
 app.get('/students/unassigned', (req, res) => {
-    // Fetches students who don't have a class assigned yet
-    const sql = "SELECT * FROM students WHERE enrolled_class IS NULL OR enrolled_class = ''";
+    // Logic: Unassigned if enrolled_class is NULL, Empty, or doesn't contain a hyphen '-'
+    // This assumes specific classes are named "Grade 10-A", "Grade 11-B", etc.
+    const sql = `
+        SELECT * FROM students 
+        WHERE enrolled_class IS NULL 
+           OR enrolled_class = '' 
+           OR enrolled_class NOT LIKE '%-%'
+    `;
+    
     db.query(sql, (err, data) => {
         if (err) return res.status(500).json(err);
         res.json(data);
@@ -246,45 +254,58 @@ app.get('/students/unassigned', (req, res) => {
 });
 
 // 2. GET: Fetch Classes WITH current students (For the Buckets)
+// GET: Fetch Classes with their Students (Strictly from 'classes' table)
+// GET: Fetch Classes with Students (Robust Version)
 app.get('/classes/with-students', (req, res) => {
     const sql = `
-        SELECT c.id, c.class_name, c.room_number, t.name as teacher_name,
-               s.id as student_id, s.name as student_name, s.email
-        FROM classes c
+        SELECT 
+            c.id AS class_id, 
+            c.class_name, 
+            c.room_number, 
+            t.name AS teacher_name,
+            s.id AS student_id, 
+            s.name AS student_name, 
+            m.score AS student_grade, 
+            g.gpa AS student_gpa
+        FROM classes c 
         LEFT JOIN teachers t ON c.homeroom_teacher_id = t.id
         LEFT JOIN students s ON c.class_name = s.enrolled_class
+        LEFT JOIN student_gpa_history g ON s.id = g.student_id
+        LEFT JOIN student_subjects m ON s.id = m.student_id
         ORDER BY c.class_name
     `;
-    
-    db.query(sql, (err, data) => {
-        if (err) return res.status(500).json(err);
-        
-        // Group the flat SQL results into nested JSON for the frontend
-        const classesMap = new Map();
-        
-        data.forEach(row => {
-            if (!classesMap.has(row.id)) {
-                classesMap.set(row.id, {
-                    id: row.id,
+
+    db.query(sql, (err, results) => {
+        if (err) {
+            console.error("SQL Error in /classes/with-students:", err); // <--- LOGS ERROR TO TERMINAL
+            return res.status(500).json({ error: "Database query failed" });
+        }
+
+        // Transform Flat SQL rows into Nested Buckets
+        const bucketsMap = new Map();
+
+        results.forEach(row => {
+            if (!bucketsMap.has(row.class_id)) {
+                bucketsMap.set(row.class_id, {
+                    id: row.class_id,
                     class_name: row.class_name,
                     room_number: row.room_number,
-                    teacher_name: row.teacher_name,
-                    students: [],
-                    capacity: 30 // Hardcoded capacity for now
+                    teacher_name: row.teacher_name || "Unassigned",
+                    students: []
                 });
             }
-            
+
             if (row.student_id) {
-                classesMap.get(row.id).students.push({
+                bucketsMap.get(row.class_id).students.push({
                     id: row.student_id,
                     name: row.student_name,
-                    grade: 'Grade 10', // Dummy grade if not in DB
-                    status: 'assigned'
+                    grade: row.student_grade,
+                    gpa: row.student_gpa
                 });
             }
         });
-        
-        res.json(Array.from(classesMap.values()));
+
+        res.json(Array.from(bucketsMap.values()));
     });
 });
 // GET: Principal Dashboard Data (Aggregated)
@@ -441,5 +462,167 @@ app.get('/students/:id/performance', (req, res) => {
         };
 
         res.json(responseData);
+    });
+});
+
+
+// --- STUDENT PLACEMENT ENDPOINT ---
+app.post('/students/placement/finalize', (req, res) => {
+    const { placements } = req.body; // Expects array: [{ studentId, className }, ...]
+
+    if (!placements || placements.length === 0) {
+        return res.json({ message: "No placements to save." });
+    }
+
+    // SQL to update a single student's class
+    const sql = "UPDATE students SET enrolled_class = ? WHERE id = ?";
+
+    // Create a list of promises to update every student in the list
+    const updatePromises = placements.map(p => {
+        return new Promise((resolve, reject) => {
+            // Remove 'temp-' prefix if your frontend added it for drag-and-drop uniqueness
+            // (Only if your real IDs are integers)
+            let cleanId = p.studentId;
+            if (String(cleanId).startsWith('temp-')) {
+                 // If it's a temp ID (newly added in frontend), you might skip it 
+                 // or handle it differently. For now, we assume valid DB IDs.
+                 return resolve(); 
+            }
+
+            db.query(sql, [p.className, cleanId], (err, result) => {
+                if (err) reject(err);
+                else resolve(result);
+            });
+        });
+    });
+
+    // Wait for ALL updates to finish
+    Promise.all(updatePromises)
+        .then(() => {
+            console.log(`Updated ${placements.length} student placements.`);
+            res.json({ message: "Placements updated successfully" });
+        })
+        .catch(err => {
+            console.error("Error updating placements:", err);
+            res.status(500).json(err);
+        });
+});
+
+// DELETE: Remove a Class and Unassign its Students
+app.delete('/classes/:id', (req, res) => {
+    const classId = req.params.id;
+
+    // 1. Find the class name first (e.g., "Grade 10-A")
+    db.query("SELECT class_name FROM classes WHERE id = ?", [classId], (err, results) => {
+        if (err) return res.status(500).json(err);
+        if (results.length === 0) return res.status(404).json({ message: "Class not found" });
+
+        const className = results[0].class_name; // "Grade 10-A"
+        
+        // Extract generic grade (e.g., "Grade 10") to reset students
+        // If name is "Grade 10-A", split by '-' gets "Grade 10"
+        const genericGrade = className.split('-')[0].trim(); 
+
+        // 2. Update students: Change "Grade 10-A" -> "Grade 10" (Unassigned)
+        db.query("UPDATE students SET enrolled_class = ? WHERE enrolled_class = ?", [genericGrade, className], (err) => {
+            if (err) return res.status(500).json(err);
+
+            // 3. Now it's safe to delete the class
+            db.query("DELETE FROM classes WHERE id = ?", [classId], (err) => {
+                if (err) return res.status(500).json(err);
+                res.json({ message: "Class deleted and students unassigned." });
+            });
+        });
+    });
+});
+// POST: Create a New Class
+// POST: Create a New Class (Fixed for 500 Errors)
+app.post('/classes', (req, res) => {
+    const { className, roomNumber, teacherId } = req.body;
+
+    // 1. Log the incoming data (Check your terminal to see what is arriving)
+    console.log("Creating Class:", { className, roomNumber, teacherId });
+
+    // 2. Validation
+    if (!className || !roomNumber) {
+        return res.status(400).json({ message: "Class Name and Room Number are required." });
+    }
+
+    // 3. Handle Teacher ID: Convert "none", empty string, or undefined to NULL
+    let teacherValue = null;
+    if (teacherId && teacherId !== 'none' && teacherId !== '') {
+        teacherValue = teacherId;
+    }
+
+    const sql = "INSERT INTO classes (class_name, room_number, id) VALUES (?, ?, ?)";
+    
+    db.query(sql, [className, roomNumber, teacherValue], (err, result) => {
+        if (err) {
+            console.error("SQL Error:", err); // <--- THIS WILL SHOW IN YOUR TERMINAL
+            
+            // Handle Duplicate Class Name
+            if (err.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({ message: "Class name already exists!" });
+            }
+            
+            // Handle Invalid Teacher ID (Foreign Key fail)
+            if (err.code === 'ER_NO_REFERENCED_ROW_2' || err.code === 'ER_NO_REFERENCED_ROW') {
+                 return res.status(400).json({ message: "Selected teacher does not exist." });
+            }
+
+            return res.status(500).json({ error: err.message });
+        }
+        res.json({ message: "Class created successfully", id: result.insertId });
+    });
+});
+// POST: Add a New Teacher
+app.post('/teachers', (req, res) => {
+    const { name, email, subject } = req.body;
+    
+    // Validate input
+    if (!name || !email) {
+        return res.status(400).json({ message: "Name and Email are required" });
+    }
+
+    const sql = "INSERT INTO teachers (name, email, subject_specialty, status) VALUES (?, ?, ?, 'Active')";
+    
+    db.query(sql, [name, email, subject], (err, result) => {
+        if (err) {
+            console.error("Error adding teacher:", err);
+            return res.status(500).json(err);
+        }
+        res.json({ message: "Teacher added successfully", id: result.insertId });
+    });
+});
+// DELETE: Remove a Teacher
+app.delete('/teachers/:id', (req, res) => {
+    const teacherId = req.params.id;
+    
+    const sql = "DELETE FROM teachers WHERE id = ?";
+    
+    db.query(sql, [teacherId], (err, result) => {
+        if (err) {
+            console.error("Error deleting teacher:", err);
+            return res.status(500).json(err);
+        }
+        res.json({ message: "Teacher deleted successfully" });
+    });
+});
+app.get('/teachers/available-for-homeroom', (req, res) => {
+    // Logic: Select teachers whose ID is NOT found in the 'classes' table
+    const sql = `
+        SELECT * FROM teachers 
+        WHERE status = 'Active' 
+        AND id NOT IN (
+            SELECT id FROM classes WHERE id IS NOT NULL
+        )
+    `;
+
+    db.query(sql, (err, results) => {
+        if (err) {
+            console.error("Error fetching available teachers:", err);
+            return res.status(500).json(err);
+        }
+        res.json(results);
     });
 });

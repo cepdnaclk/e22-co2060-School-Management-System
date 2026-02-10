@@ -12,32 +12,45 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
   const location = useLocation();   // 3. Hook to see current page
 
   // 4. Define the paths for each role
-  const getNavItems = () => {
-    switch (currentView) {
-      case 'principal':
-        return [
-          { id: 'principal', name: 'Dashboard', path: '/principal', icon: <Shield className="w-4 h-4 mr-2"/> },
-          { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
-        ];
-      case 'homeroom':
-        return [
-          { id: 'homeroom', name: 'Homeroom', path: '/homeroom', icon: <Users className="w-4 h-4 mr-2"/> },
-          { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
-          { id: 'grading', name: 'Grading', path: '/grading', icon: <ClipboardList className="w-4 h-4 mr-2"/> },
-        ];
-      case 'admin':
-        return [
-          { id: 'admin', name: 'User Management', path: '/admin', icon: <Shield className="w-4 h-4 mr-2"/> },
-        ];
-      case 'student':
-        return [
-          { id: 'student', name: 'My Dashboard', path: '/student', icon: <LayoutDashboard className="w-4 h-4 mr-2"/> },
-          { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
-        ];
-      default:
-        return [];
-    }
+
+const getNavItems = () => {
+    return [
+      { id: 'principal', name: 'Principal', path: '/principal', icon: <Shield className="w-4 h-4 mr-2"/> },
+      { id: 'homeroom', name: 'Homeroom', path: '/homeroom', icon: <Users className="w-4 h-4 mr-2"/> },
+      { id: 'grading', name: 'Teacher', path: '/teacher-dash', icon: <ClipboardList className="w-4 h-4 mr-2"/> },
+      { id: 'student', name: 'Student', path: '/student', icon: <LayoutDashboard className="w-4 h-4 mr-2"/> },
+      { id: 'admin', name: 'Admin', path: '/admin', icon: <Shield className="w-4 h-4 mr-2"/> },
+      { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
+    ];
   };
+
+
+  // const getNavItems = () => {
+  //   switch (currentView) {
+  //     case 'principal':
+  //       return [
+  //         { id: 'principal', name: 'Dashboard', path: '/principal', icon: <Shield className="w-4 h-4 mr-2"/> },
+  //         { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
+  //       ];
+  //     case 'homeroom':
+  //       return [
+  //         { id: 'homeroom', name: 'Homeroom', path: '/homeroom', icon: <Users className="w-4 h-4 mr-2"/> },
+  //         { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
+  //         { id: 'grading', name: 'Grading', path: '/grading', icon: <ClipboardList className="w-4 h-4 mr-2"/> },
+  //       ];
+  //     case 'admin':
+  //       return [
+  //         { id: 'admin', name: 'User Management', path: '/admin', icon: <Shield className="w-4 h-4 mr-2"/> },
+  //       ];
+  //     case 'student':
+  //       return [
+  //         { id: 'student', name: 'My Dashboard', path: '/student', icon: <LayoutDashboard className="w-4 h-4 mr-2"/> },
+  //         { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
+  //       ];
+  //     default:
+  //       return [];
+  //   }
+  // };
 
   const navItems = getNavItems();
 

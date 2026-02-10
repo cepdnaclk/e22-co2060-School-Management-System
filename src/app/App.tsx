@@ -61,7 +61,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/homeroom" replace />} />
 
           {/* Core Routes */}
-          <Route path="/homeroom" element={<HomeroomManagement />} />
+          
           <Route path="/teacher-dash" element={<TeacherDashboard />} />
           <Route path="/principal" element={<PrincipalDashboard />} />
           <Route path="/student" element={<StudentDashboard />} />
@@ -70,6 +70,11 @@ export default function App() {
           <Route path="/grading" element={<TeacherGrading />} />
 
           {/* Dynamic Route for Student Performance */}
+          {/* 1. Default Route (No ID) - Redirects to Class 1 or shows a "Select Class" screen */}
+          <Route path="/homeroom" element={<HomeroomManagement />} />
+
+          {/* 2. Dynamic Route (With ID) - Loads specific class data */}
+          <Route path="/homeroom/:classId" element={<HomeroomManagement />} />
           <Route path="/student-performance/:studentId" element={<EnhancedStudentDashboard />} />
         </Routes>
       </main>

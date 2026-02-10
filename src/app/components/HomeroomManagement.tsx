@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom'; // <--- 1. IMPORT HOOK
+import { useParams,useNavigate } from 'react-router-dom'; // <--- 1. IMPORT HOOK
 import { Calendar, Check, Users, AlertTriangle, TrendingDown, Clock, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Button } from '@/app/components/ui/button';
@@ -31,8 +31,8 @@ export function HomeroomManagement() {
   
   const [currentDate, setCurrentDate] = useState(new Date().toISOString().split('T')[0]);
   const displayDate = new Date(currentDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-
-  const currentClass = "Grade 11-A"; 
+  // const { currentClass } = useParams();
+  const currentClass = "Grade 10-A"; 
 
   // 1. Fetch Data on Load
   useEffect(() => {

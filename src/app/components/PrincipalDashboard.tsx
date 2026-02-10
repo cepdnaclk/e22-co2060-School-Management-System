@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom'; // 1. Import Router Hook
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { Calendar, Users, BookOpen, Settings, TrendingUp, Bell, Loader2, Plus, Search, Save, Download, AlertCircle, ChevronRight, Award, CheckCircle, ChevronLeft } from 'lucide-react';
+import { Calendar, Users, BookOpen, Settings, TrendingUp, Bell, Loader2, Plus, Search, Save, Download, AlertCircle, ChevronRight, Award, CheckCircle, ChevronLeft, Trash2, UserPlus, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Button } from '@/app/components/ui/button';
 import { Badge } from '@/app/components/ui/badge';
@@ -19,6 +20,7 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
+  DialogDescription,
 } from "@/app/components/ui/dialog";
 import {
   Select,
@@ -75,7 +77,7 @@ const StudentItem = ({ student, sourceId }: { student: any, sourceId: string }) 
   }
 
   return (
-    <div ref={drag} className={`flex items-center justify-between p-2 bg-white rounded border border-gray-100 mb-2 text-xs shadow-sm hover:border-indigo-200 transition-colors cursor-move ${isDragging ? 'opacity-50' : ''}`}>
+    <div ref={drag} onClick={(e) => e.stopPropagation()} className={`flex items-center justify-between p-2 bg-white rounded border border-gray-100 mb-2 text-xs shadow-sm hover:border-indigo-200 transition-colors cursor-move ${isDragging ? 'opacity-50' : ''}`}>
       <div className="flex items-center gap-2">
         <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-[10px]">
           {student.name ? student.name.charAt(0) : 'S'}
@@ -88,8 +90,8 @@ const StudentItem = ({ student, sourceId }: { student: any, sourceId: string }) 
   );
 };
 
-// --- 2. DROP ZONE BUCKET ---
-const ClassBucketCard = ({ bucket, onDropStudent }: { bucket: any, onDropStudent: (studentId: any, sourceId: any, targetClassId: any) => void }) => {
+// --- 2. DROP ZONE BUCKET (Now Clickable) ---
+const ClassBucketCard = ({ bucket, onDropStudent, onRequestDelete, onClick }: { bucket: any, onDropStudent: any, onRequestDelete: any, onClick: any }) => {
   const [{ isOver }, drop] = useDrop(() => ({
     accept: 'STUDENT',
     drop: (item: { id: any, sourceId: any }) => onDropStudent(item.id, item.sourceId, bucket.id),
@@ -107,10 +109,30 @@ const ClassBucketCard = ({ bucket, onDropStudent }: { bucket: any, onDropStudent
   else if (fillPercentage > 75) progressColor = "bg-amber-500";
 
   return (
-    <div ref={drop} className={`p-4 rounded-xl border-2 transition-all h-full flex flex-col ${isOver ? 'border-indigo-500 bg-indigo-50 shadow-md scale-[1.02]' : 'border-gray-200 bg-white'}`}>
-      <div className="flex justify-between items-start mb-3">
+    <div 
+        ref={drop} 
+        onClick={() => onClick(bucket.id)} // 2. Trigger Navigation on Click
+        className={`group relative p-4 rounded-xl border-2 transition-all h-full flex flex-col cursor-pointer ${isOver ? 'border-indigo-500 bg-indigo-50 shadow-md scale-[1.02]' : 'border-gray-200 bg-white hover:border-indigo-300 hover:shadow-lg'}`}
+    >
+      
+      {/* Delete Class Button */}
+      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+        <Button 
+            variant="ghost" 
+            size="icon" 
+            className="h-6 w-6 text-gray-400 hover:text-red-600 hover:bg-red-50"
+            onClick={(e) => {
+                e.stopPropagation(); // 3. IMPORTANT: Stop click from triggering navigation when deleting
+                onRequestDelete(bucket.id);
+            }}
+        >
+            <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="flex justify-between items-start mb-3 pr-6">
         <div>
-          <h3 className="font-bold text-gray-900 text-lg">{bucket.class_name}</h3>
+          <h3 className="font-bold text-gray-900 text-lg group-hover:text-indigo-600 transition-colors">{bucket.class_name}</h3>
           <div className="flex items-center gap-1 text-xs text-gray-500 mb-1">
             <Users className="h-3 w-3" />
             <span>{bucket.teacher_name || "Unassigned"}</span>
@@ -119,14 +141,13 @@ const ClassBucketCard = ({ bucket, onDropStudent }: { bucket: any, onDropStudent
             {bucket.room_number || "No Room"}
           </Badge>
         </div>
-        <div className="text-right">
-          <div className="text-2xl font-bold text-gray-900 leading-none">
-            {currentCount}<span className="text-sm text-gray-400 font-normal">/{capacity}</span>
-          </div>
-        </div>
       </div>
 
       <div className="space-y-1 mb-4">
+        <div className="flex justify-between text-[10px] text-gray-500 mb-1">
+            <span>Capacity</span>
+            <span>{currentCount}/{capacity}</span>
+        </div>
         <Progress value={fillPercentage} className={`h-1.5`} indicatorClassName={progressColor} />
       </div>
 
@@ -146,6 +167,7 @@ const ClassBucketCard = ({ bucket, onDropStudent }: { bucket: any, onDropStudent
 
 // --- 3. MAIN DASHBOARD ---
 export function PrincipalDashboard() {
+  const navigate = useNavigate(); // 4. Initialize Navigate Hook
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -162,10 +184,19 @@ export function PrincipalDashboard() {
   const [availableTeachers, setAvailableTeachers] = useState([]);
   const [isClassModalOpen, setIsClassModalOpen] = useState(false);
   const [newClass, setNewClass] = useState({ className: '', roomNumber: '', teacherId: '' });
-  const [successDialog, setSuccessDialog] = useState<{ open: boolean, title: string, message: string }>({ open: false, title: '', message: '' });
-  const [showSettings, setShowSettings] = useState(false);
+  
+  // Teacher Modals
+  const [isAddTeacherOpen, setIsAddTeacherOpen] = useState(false);
+  const [newTeacher, setNewTeacher] = useState({ name: '', email: '', subject: '' });
   const [showFacultyList, setShowFacultyList] = useState(false);
   const [faculty, setFaculty] = useState([]);
+  
+  const [successDialog, setSuccessDialog] = useState<{ open: boolean, title: string, message: string }>({ open: false, title: '', message: '' });
+  
+  // DELETE CONFIRMATION STATE
+  const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean, type: 'class' | 'teacher', id: string | null }>({ open: false, type: 'class', id: null });
+  
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     const initData = async () => {
@@ -188,29 +219,36 @@ export function PrincipalDashboard() {
   const refreshBuckets = async () => {
     try {
       const res = await fetch('http://localhost:8081/classes/with-students');
+      if (!res.ok) { setBuckets([]); return; }
       const data = await res.json();
-      setBuckets(data);
-    } catch (e) { console.error(e); }
+      if (Array.isArray(data)) setBuckets(data);
+      else setBuckets([]);
+    } catch (e) { 
+        console.error(e); 
+        setBuckets([]);
+    }
   };
 
   const refreshUnassigned = async () => {
     try {
       const res = await fetch('http://localhost:8081/students/unassigned');
       const data = await res.json();
-      // Enrich data with UNIQUE IDs and Random Grade
-      const enrichedStudents = data.map((s: any, index: number) => ({
-        ...s,
-        // Ensure ID is unique if DB sends duplicates or nulls
-        id: s.id || `temp-${index}`, 
-        grade: s.grade || `Grade ${Math.floor(Math.random() * 3) + 10}`,
-        gpa: s.gpa || (Math.random() * (4.0 - 2.5) + 2.5).toFixed(1),
-        status: 'new'
-      }));
+      const enrichedStudents = data.map((s: any, index: number) => {
+        let gradeLevel = s.enrolled_class; 
+        if (!gradeLevel) gradeLevel = `Grade ${Math.floor(Math.random() * 3) + 10}`;
+
+        return {
+          ...s,
+          id: s.id || `temp-${index}`, 
+          grade: gradeLevel,
+          gpa: s.gpa || (Math.random() * (4.0 - 2.5) + 2.5).toFixed(1),
+          status: 'new'
+        };
+      });
       setUnassignedStudents(enrichedStudents);
     } catch (e) { console.error(e); }
   };
 
-  // Grade Navigation Handlers
   const nextGrade = () => {
     setCurrentGradeFilter(prev => (prev < 12 ? prev + 1 : 12));
     setSearchQuery('');
@@ -222,15 +260,19 @@ export function PrincipalDashboard() {
 
   // --- FILTER LOGIC ---
   const filteredUnassigned = unassignedStudents.filter(s => {
-    const matchesGrade = s.grade === `Grade ${currentGradeFilter}`;
+    const sGrade = s.grade ? s.grade.trim() : ''; 
+    const matchesGrade = sGrade === `Grade ${currentGradeFilter}`;
     const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           (s.studentId && s.studentId.toLowerCase().includes(searchQuery.toLowerCase()));
     return matchesGrade && matchesSearch;
   });
 
-  const filteredBuckets = buckets.filter(b => 
-    b.class_name.includes(currentGradeFilter.toString())
-  );
+  const filteredBuckets = buckets.filter(b => {
+    const className = b.class_name || "";
+    const isTargetGrade = className.includes(currentGradeFilter.toString());
+    const isNotGeneric = className.trim() !== `Grade ${currentGradeFilter}`;
+    return isTargetGrade && isNotGeneric;
+  });
 
   useEffect(() => {
     if (isClassModalOpen) {
@@ -241,6 +283,7 @@ export function PrincipalDashboard() {
     }
   }, [isClassModalOpen]);
 
+  // --- HANDLERS ---
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -260,58 +303,105 @@ export function PrincipalDashboard() {
             message: "The new classroom bucket has been successfully added."
         });
       } else {
-        alert("Failed to create class. Duplicate name?");
+        alert("Failed to create class.");
       }
-    } catch (err) {
-      console.error(err);
-    }
+    } catch (err) { console.error(err); }
   };
 
-  // --- FIXED HANDLE MOVE STUDENT ---
+  const handleAddTeacher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+        const res = await fetch('http://localhost:8081/teachers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newTeacher)
+        });
+
+        if (res.ok) {
+            setIsAddTeacherOpen(false);
+            setNewTeacher({ name: '', email: '', subject: '' });
+            setSuccessDialog({
+                open: true,
+                title: "Teacher Added",
+                message: `${newTeacher.name} has been added to the faculty.`
+            });
+            // Refresh dashboard data
+            const dashRes = await fetch('http://localhost:8081/principal/dashboard');
+            const dashData = await dashRes.json();
+            setDashboardData(dashData);
+        } else {
+            alert("Failed to add teacher");
+        }
+    } catch (err) { console.error(err); }
+  };
+
+  // --- TRIGGER DELETE MODAL ---
+  const initiateDelete = (type: 'class' | 'teacher', id: string) => {
+    setDeleteConfirm({ open: true, type, id });
+  };
+
+  // --- CONFIRM DELETE ACTION ---
+  const confirmDelete = async () => {
+    const { type, id } = deleteConfirm;
+    if (!id) return;
+
+    try {
+        let url = '';
+        if (type === 'class') url = `http://localhost:8081/classes/${id}`;
+        if (type === 'teacher') url = `http://localhost:8081/teachers/${id}`;
+
+        const res = await fetch(url, { method: 'DELETE' });
+        
+        if (res.ok) {
+            setDeleteConfirm({ open: false, type: 'class', id: null }); // Close modal
+            
+            if (type === 'class') {
+                refreshBuckets();
+                refreshUnassigned();
+            } else {
+                handleViewFaculty(); 
+                const dashRes = await fetch('http://localhost:8081/principal/dashboard');
+                const dashData = await dashRes.json();
+                setDashboardData(dashData);
+            }
+        } else {
+            alert(`Failed to delete ${type}.`);
+        }
+    } catch (err) { console.error(err); }
+  };
+
+  // --- 5. NAVIGATION HANDLER ---
+const handleClassClick = (classId: string) => {
+    navigate(`/homeroom/${classId}`); 
+  };
+
   const handleMoveStudent = (studentId: any, sourceId: any, targetClassId: any) => {
     if (sourceId === targetClassId) return;
-
     setHasChanges(true);
     let studentToMove: any = null;
 
-    // 1. Identify Student Object & Source Type
     if (sourceId === 'unassigned') {
       studentToMove = unassignedStudents.find(s => s.id == studentId);
     } else {
-      // Find within buckets
       const sourceBucket = buckets.find(b => b.id === sourceId);
-      if(sourceBucket) {
-        studentToMove = sourceBucket.students.find((s: any) => s.id == studentId);
-      }
+      if(sourceBucket) studentToMove = sourceBucket.students.find((s: any) => s.id == studentId);
     }
 
     if (!studentToMove) return;
 
-    // 2. Perform Atomic Update (Remove & Add in one go for Buckets)
-    
     if (sourceId === 'unassigned') {
-        // A. Remove from Unassigned
         setUnassignedStudents(prev => prev.filter(s => s.id != studentId));
-        
-        // B. Add to Bucket
         setBuckets(prevBuckets => prevBuckets.map(b => {
             if (b.id === targetClassId) {
-                // Prevent duplicate additions
                 if (b.students.some((s: any) => s.id == studentId)) return b;
                 return { ...b, students: [...(b.students || []), studentToMove] };
             }
             return b;
         }));
     } else {
-        // C. Move Bucket -> Bucket
         setBuckets(prevBuckets => {
-            // We use map to create a new array, ensuring immutability
             return prevBuckets.map(b => {
-                // Remove from Source
-                if (b.id === sourceId) {
-                    return { ...b, students: b.students.filter((s: any) => s.id != studentId) };
-                }
-                // Add to Target
+                if (b.id === sourceId) return { ...b, students: b.students.filter((s: any) => s.id != studentId) };
                 if (b.id === targetClassId) {
                     if (b.students.some((s: any) => s.id == studentId)) return b;
                     return { ...b, students: [...(b.students || []), studentToMove] };
@@ -373,7 +463,6 @@ export function PrincipalDashboard() {
   const settings = dashboardData.settings || { currentSession: '...', startDate: '...' };
   const facultyStats = dashboardData.faculty || { total: 0, fullTime: 0, onLeave: 0 };
   const quickStats = dashboardData.quickStats || { enrolledStudents: 0, activeClasses: 0, avgAttendance: 0 };
-  const recentActivities = dashboardData.activities || [];
 
   return (
     <DndProvider backend={HTML5Backend}>
@@ -382,7 +471,6 @@ export function PrincipalDashboard() {
           
           {/* Left Sidebar */}
           <div className="w-80 bg-white border-r border-gray-200 p-6 space-y-6 hidden md:block">
-            {/* Settings */}
             <Card className="border border-gray-200 shadow-sm">
               <CardHeader className="pb-3 border-b border-gray-100">
                 <div className="flex items-center gap-2">
@@ -400,7 +488,6 @@ export function PrincipalDashboard() {
               </CardContent>
             </Card>
 
-            {/* Faculty */}
             <Card className="border border-gray-200 shadow-sm">
               <CardHeader className="pb-3 border-b border-gray-100">
                 <div className="flex items-center gap-2">
@@ -422,7 +509,34 @@ export function PrincipalDashboard() {
                     </div>
                 </div>
                 <Separator className="my-3"/>
-                <Button variant="outline" size="sm" className="w-full text-xs" onClick={handleViewFaculty}>View All Faculty</Button>
+                <div className="flex gap-2">
+                    <Button variant="outline" size="sm" className="flex-1 text-xs" onClick={handleViewFaculty}>View All</Button>
+                    <Dialog open={isAddTeacherOpen} onOpenChange={setIsAddTeacherOpen}>
+                        <DialogTrigger asChild>
+                            <Button size="sm" className="flex-1 text-xs bg-indigo-600 hover:bg-indigo-700">
+                                <Plus className="h-3 w-3 mr-1"/> Add
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader><DialogTitle>Add New Teacher</DialogTitle></DialogHeader>
+                            <form onSubmit={handleAddTeacher} className="space-y-4 pt-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Full Name</label>
+                                    <Input placeholder="e.g. Dr. Sarah Connor" value={newTeacher.name} onChange={e => setNewTeacher({...newTeacher, name: e.target.value})} required />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Email Address</label>
+                                    <Input type="email" placeholder="sarah@school.edu" value={newTeacher.email} onChange={e => setNewTeacher({...newTeacher, email: e.target.value})} required />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium">Subject Specialty</label>
+                                    <Input placeholder="e.g. Physics" value={newTeacher.subject} onChange={e => setNewTeacher({...newTeacher, subject: e.target.value})} required />
+                                </div>
+                                <Button type="submit" className="w-full bg-indigo-600">Register Teacher</Button>
+                            </form>
+                        </DialogContent>
+                    </Dialog>
+                </div>
               </CardContent>
             </Card>
           </div>
@@ -438,7 +552,6 @@ export function PrincipalDashboard() {
               <Badge className="bg-green-100 text-green-700 px-3 py-1">System Active</Badge>
             </div>
 
-            {/* --- STUDENT PLACEMENT SECTION --- */}
             <section>
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
@@ -465,7 +578,6 @@ export function PrincipalDashboard() {
                         </div>
                     </div>
                     
-                    {/* Grade Navigation */}
                     <div className="flex items-center justify-between bg-white border rounded-md p-1 mb-3">
                         <Button variant="ghost" size="sm" onClick={prevGrade} disabled={currentGradeFilter <= 9} className="h-7 w-7 p-0">
                             <ChevronLeft className="h-4 w-4" />
@@ -501,7 +613,7 @@ export function PrincipalDashboard() {
                   </div>
                 </div>
 
-                {/* 2. Classroom Buckets (Filtered by Grade) */}
+                {/* 2. Classroom Buckets */}
                 <div className="flex-1 flex flex-col">
                   <div className="flex items-center justify-between mb-4 px-1">
                     <h3 className="text-sm font-semibold text-gray-500">
@@ -513,7 +625,12 @@ export function PrincipalDashboard() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto pb-4 pr-2">
                     {filteredBuckets.map(bucket => (
                       <div key={bucket.id} className="h-[320px]">
-                        <ClassBucketCard bucket={bucket} onDropStudent={handleMoveStudent} />
+                        <ClassBucketCard 
+                            bucket={bucket} 
+                            onDropStudent={handleMoveStudent} 
+                            onRequestDelete={(id: string) => initiateDelete('class', id)} 
+                            onClick={handleClassClick} // 6. Pass Click Handler
+                        />
                       </div>
                     ))}
 
@@ -596,7 +713,28 @@ export function PrincipalDashboard() {
 
         {/* --- MODALS --- */}
 
-        {/* Success Modal */}
+        {/* DELETE CONFIRMATION MODAL */}
+        <Dialog open={deleteConfirm.open} onOpenChange={(open) => setDeleteConfirm(prev => ({ ...prev, open }))}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <div className="flex items-center gap-2 text-red-600 mb-2">
+                    <AlertTriangle className="h-5 w-5" />
+                    <DialogTitle>Confirm Deletion</DialogTitle>
+                </div>
+                <DialogDescription>
+                    {deleteConfirm.type === 'class' 
+                        ? "Are you sure you want to delete this classroom? All students in it will be moved back to the Unassigned list." 
+                        : "Are you sure you want to remove this faculty member? This action cannot be undone."
+                    }
+                </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:justify-end">
+              <Button variant="outline" onClick={() => setDeleteConfirm(prev => ({ ...prev, open: false }))}>Cancel</Button>
+              <Button variant="destructive" onClick={confirmDelete}>Delete</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <Dialog open={successDialog.open} onOpenChange={(open) => setSuccessDialog(prev => ({ ...prev, open }))}>
           <DialogContent className="sm:max-w-md">
             <div className="flex flex-col items-center justify-center py-4 space-y-4">
@@ -614,7 +752,6 @@ export function PrincipalDashboard() {
           </DialogContent>
         </Dialog>
 
-        {/* Settings Modal */}
         <Dialog open={showSettings} onOpenChange={setShowSettings}>
           <DialogContent className="max-w-md">
             <DialogHeader><DialogTitle>Configure Academic Settings</DialogTitle></DialogHeader>
@@ -627,19 +764,24 @@ export function PrincipalDashboard() {
           </DialogContent>
         </Dialog>
 
-        {/* Faculty List Modal */}
+        {/* Faculty List with DELETE button */}
         <Dialog open={showFacultyList} onOpenChange={setShowFacultyList}>
           <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Faculty Directory</DialogTitle></DialogHeader>
             <Table>
-                <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Subject</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Subject</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
                 <TableBody>
                     {faculty.map((f: any) => (
                         <TableRow key={f.id}>
                             <TableCell className="font-medium">{f.name}</TableCell>
                             <TableCell>{f.subject_specialty}</TableCell>
-                            <TableCell><Badge variant="outline">{f.employment_type}</Badge></TableCell>
+                            <TableCell><Badge variant="outline">{f.employment_type || 'Full Time'}</Badge></TableCell>
                             <TableCell><span className={f.status === 'Active' ? 'text-green-600' : 'text-red-500'}>{f.status}</span></TableCell>
+                            <TableCell className="text-right">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-400 hover:text-red-600" onClick={() => initiateDelete('teacher', f.id)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
