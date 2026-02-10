@@ -411,3 +411,35 @@ app.get('/faculty/performance', (req, res) => {
         res.json(performanceData);
     });
 });
+
+// GET: Single Student Performance Data
+app.get('/students/:id/performance', (req, res) => {
+    const studentId = req.params.id;
+
+    // 1. Fetch Basic Info
+    const sqlInfo = "SELECT * FROM students WHERE id = ?";
+    
+    // 2. Fetch Attendance (Mock calculation for now)
+    // You would normally do a JOIN or separate query on attendance table
+    
+    db.query(sqlInfo, [studentId], (err, results) => {
+        if (err) return res.status(500).json(err);
+        if (results.length === 0) return res.status(404).json({ error: "Student not found" });
+
+        const student = results[0];
+
+        // Mocking extra data for the dashboard visuals since we might not have full grades table yet
+        const responseData = {
+            id: student.id,
+            name: student.name,
+            email: student.email,
+            grade: student.enrolled_class || "Grade 11-A",
+            attendance: 92, // You can make this dynamic later
+            gpa: (Math.random() * (4.0 - 2.5) + 2.5).toFixed(2), // Mock GPA
+            missingAssignments: Math.floor(Math.random() * 3),
+            status: Math.random() > 0.8 ? "At Risk" : "Good Standing"
+        };
+
+        res.json(responseData);
+    });
+});

@@ -13,7 +13,7 @@ export function LoginPage({ onLogin }) {
   e.preventDefault();
   
   // Logic: Determine role based on input (Simple version for project demo)
-  let assignedRole = 'student'; // default
+  let assignedRole = 'teacherDash'; // default
   
   if (email.includes('teacher')) {
     assignedRole = 'teacherDash';

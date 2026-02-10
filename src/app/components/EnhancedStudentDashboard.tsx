@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Mail, Phone, TrendingUp, Target, Award, Brain, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
@@ -15,8 +16,10 @@ const getPriorityColor = (priority) => {
   }
 };
 
-export function EnhancedStudentDashboard({ studentId = 1 }) { // Defaulting to ID 1 for testing
-  const [data, setData] = useState(null);
+export function EnhancedStudentDashboard() { // Defaulting to ID 1 for testing
+  const { studentId } = useParams(); // Get ID from URL
+  const navigate = useNavigate();
+  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

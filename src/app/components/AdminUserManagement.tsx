@@ -144,14 +144,25 @@ const executeDelete = async () => {
 };
 
   // 3. Filter Logic
-  const filteredRecords = records.filter((record) => {
-    const matchesSearch =
-      record.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.email.toLowerCase().includes(searchTerm.toLowerCase());
+  // 3. Filter Logic (FIXED)
+  const filteredRecords = records.filter((record: any) => {
+    // 1. Handle potential database field mismatch (camelCase vs snake_case)
+    const studentClass = record.enrolledClass || record.enrolled_class || '';
+    const studentName = record.name || '';
+    const studentEmail = record.email || '';
+    const studentId = String(record.id || '');
 
+    // 2. Search Filter
+    const matchesSearch =
+      studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      studentEmail.toLowerCase().includes(searchTerm.toLowerCase());
+
+    // 3. Grade Filter (Safe Check)
+    // We check if the class string (e.g., "Grade 10-A") includes the filter (e.g., "Grade 10")
     const matchesGrade =
-      gradeFilter === 'all' || record.enrolledClass.includes(gradeFilter);
+      gradeFilter === 'all' || 
+      (studentClass && studentClass.toString().includes(gradeFilter));
 
     return matchesSearch && matchesGrade;
   });
@@ -221,9 +232,14 @@ const executeDelete = async () => {
           <SelectValue placeholder="Select Class" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="Grade 10-A">Grade 10-A</SelectItem>
-          <SelectItem value="Grade 11-A">Grade 11-A</SelectItem>
-          <SelectItem value="Grade 12-A">Grade 12-A</SelectItem>
+          <SelectItem value="Grade 5">Grade 5</SelectItem>
+          <SelectItem value="Grade 6">Grade 6</SelectItem>
+          <SelectItem value="Grade 7">Grade 7</SelectItem>
+          <SelectItem value="Grade 8">Grade 8</SelectItem>
+          <SelectItem value="Grade 9">Grade 9</SelectItem>
+          <SelectItem value="Grade 10">Grade 10</SelectItem>
+          <SelectItem value="Grade 11">Grade 11</SelectItem>
+          <SelectItem value="Grade 12">Grade 12</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -344,7 +360,7 @@ const executeDelete = async () => {
                           {record.email}
                         </div>
                       </TableCell>
-                      <TableCell>{record.enrolledClass}</TableCell>
+                      <TableCell>{record.enrolled_class}</TableCell>
                       <TableCell>{getStatusBadge(record.status)}</TableCell>
                       
                       {/* --- FIXED DROPDOWN SECTION --- */}

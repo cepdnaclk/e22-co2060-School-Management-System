@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'; // No BrowserRouter here
 import { Navbar } from '@/app/components/Navbar';
 import { LoginPage } from '@/app/components/LoginPage';
 import { PrincipalDashboard } from '@/app/components/PrincipalDashboard';
@@ -9,75 +10,69 @@ import { TeacherGrading } from '@/app/components/TeacherGrading';
 import { TeacherDashboard } from '@/app/components/TeacherDashboard';
 import { AdminUserManagement } from '@/app/components/AdminUserManagement';
 
-// 1. Remove 'loginpage' from here—the login is a "gate", not a dashboard page
-type View = 'student' | 'enhanced' | 'teacher' | 'teacherDash' | 'mobile' | 'principal' | 'homeroom' | 'admin' | 'analytics';
-
 export default function App() {
+  const navigate = useNavigate(); // Now we can use this hook in App too!
+  const location = useLocation();
   
-  // const [isLoggedIn, setIsLoggedIn] = useState(false);
-  
-  // 2. Change the default from 'loginpage' to 'homeroom'
-  const [currentView, setCurrentView] = useState<View>('homeroom');
-
-  // Logic: Show the "Gate" (Login Page) if not logged in
-  const [user, setUser] = useState<{ isLoggedIn: boolean; role: string | null }>({
-    isLoggedIn: false,
-    role: null,
+  // Login State
+  const [user, setUser] = useState<{ isLoggedIn: boolean; role: string | null }>(() => {
+    // Optional: Persist login across refreshes
+    const saved = localStorage.getItem('user');
+    return saved ? JSON.parse(saved) : { isLoggedIn: false, role: null };
   });
 
-  // 2. The Login Handler
-  // This is passed to the LoginPage and called when the button is clicked
+  useEffect(() => {
+    localStorage.setItem('user', JSON.stringify(user));
+  }, [user]);
+
   const handleLogin = (role: string) => {
-    setUser({
-      isLoggedIn: true,
-      role: role, // e.g., 'student', 'teacherDash', or 'principal'
-    });
+    setUser({ isLoggedIn: true, role });
+    // Navigate to default page based on role immediately after login
+    if (role === 'principal') navigate('/principal');
+    else if (role === 'homeroom') navigate('/homeroom');
+    else if (role === 'admin') navigate('/admin');
+    else if (role === 'student') navigate('/student');
+    else navigate('/homeroom');
   };
 
-  // 3. The Logout Handler
   const handleLogout = () => {
     setUser({ isLoggedIn: false, role: null });
+    navigate('/'); // Send back to login
   };
 
-  // 4. Guard Logic: If not logged in, show ONLY the login page
+  // 1. Guard: If not logged in, show Login Page
   if (!user.isLoggedIn) {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  // Logic: Show the "Rooms" (Dashboards) if logged in
-  const renderView = () => {
-    switch (currentView) {
-      case 'homeroom': return <HomeroomManagement />;
-      case 'teacherDash': return <TeacherDashboard />;
-      case 'principal': return <PrincipalDashboard />;
-      case 'enhanced': return <EnhancedStudentDashboard />;
-      case 'student': return <StudentDashboard />;
-      case 'teacher': return <TeacherGrading />;
-      case 'admin': return <AdminUserManagement />;
-      case 'analytics': // 2. Add this new case
-      return <EnhancedStudentDashboard />;
-      default: return <HomeroomManagement />;
-    }
-  };
-
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Navbar gets the setView tool to change currentView */}
+      {/* Navbar */}
       <Navbar 
         currentView={user.role} 
-        setView={(v) => setUser({...user, role: v})} 
+        setView={() => {}} // Not needed anymore, Navbar handles its own navigation
         onLogout={handleLogout} 
       />
       
       <main className="p-6">
-        {user.role === 'homeroom' && <HomeroomManagement />}
-        {user.role === 'teacherDash' && <TeacherDashboard />}
-        {user.role === 'principal' && <PrincipalDashboard />}
-        {user.role === 'student' && <StudentDashboard />}
-        {user.role === 'analytics' && <EnhancedStudentDashboard />}
-        {user.role === 'admin' && <AdminUserManagement />}
+        {/* 2. DEFINE ROUTES (No BrowserRouter wrapper needed here) */}
+        <Routes>
+          {/* Default Route */}
+          <Route path="/" element={<Navigate to="/homeroom" replace />} />
+
+          {/* Core Routes */}
+          <Route path="/homeroom" element={<HomeroomManagement />} />
+          <Route path="/teacher-dash" element={<TeacherDashboard />} />
+          <Route path="/principal" element={<PrincipalDashboard />} />
+          <Route path="/student" element={<StudentDashboard />} />
+          <Route path="/analytics" element={<EnhancedStudentDashboard />} />
+          <Route path="/admin" element={<AdminUserManagement />} />
+          <Route path="/grading" element={<TeacherGrading />} />
+
+          {/* Dynamic Route for Student Performance */}
+          <Route path="/student-performance/:studentId" element={<EnhancedStudentDashboard />} />
+        </Routes>
       </main>
     </div>
-    
   );
 }

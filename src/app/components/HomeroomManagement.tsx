@@ -1,17 +1,14 @@
 import { useState, useEffect } from 'react';
-import { Calendar, Check, Users, AlertTriangle, TrendingDown, Download, Filter, Clock, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom'; // <--- 1. IMPORT HOOK
+import { Calendar, Check, Users, AlertTriangle, TrendingDown, Clock, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Button } from '@/app/components/ui/button';
-import { Badge } from '@/app/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/app/components/ui/avatar';
-import { Separator } from '@/app/components/ui/separator';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, LineChart, Line } from 'recharts';
 import { ToggleGroup, ToggleGroupItem } from '@/app/components/ui/toggle-group';
-import { LineChart, Line } from 'recharts'; // For Sparkline
 
 // --- Helper Components ---
 const Sparkline = ({ data }: { data: number[] }) => {
-  // Mock data generator if real data is missing
   const safeData = data && data.length > 0 ? data : [70, 75, 72, 80, 85, 82, 90];
   const chartData = safeData.map((value, index) => ({ index, value }));
   const trend = safeData[safeData.length - 1] - safeData[0];
@@ -27,15 +24,14 @@ const Sparkline = ({ data }: { data: number[] }) => {
 };
 
 export function HomeroomManagement() {
-  const [studentList, setStudentList] = useState([]);
-  const [absentees, setAbsentees] = useState([]);
+  const navigate = useNavigate(); // <--- 2. INITIALIZE NAVIGATION
+  const [studentList, setStudentList] = useState<any[]>([]);
+  const [absentees, setAbsentees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Default to today's date formatted as YYYY-MM-DD for API
   const [currentDate, setCurrentDate] = useState(new Date().toISOString().split('T')[0]);
   const displayDate = new Date(currentDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-  // Use a hardcoded class for now, or get from props/user context
   const currentClass = "Grade 11-A"; 
 
   // 1. Fetch Data on Load
@@ -67,7 +63,6 @@ export function HomeroomManagement() {
 
   // 2. Handle Individual Toggle
   const handleAttendanceChange = async (studentId: number, status: string) => {
-    // Optimistic UI Update (Update screen before server responds for speed)
     setStudentList(prev => prev.map(s => s.id === studentId ? { ...s, today_status: status } : s));
 
     try {
@@ -76,19 +71,15 @@ export function HomeroomManagement() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ studentId, date: currentDate, status })
       });
-      // Optionally refetch absentees to update sidebar
       fetchAbsentees();
     } catch (err) {
       console.error("Failed to save attendance");
-      // Revert UI if error (optional)
     }
   };
 
   // 3. Handle Mark All Present
   const handleMarkAllPresent = async () => {
     const ids = studentList.map(s => s.id);
-    
-    // Optimistic UI
     setStudentList(prev => prev.map(s => ({ ...s, today_status: 'present' })));
 
     try {
@@ -102,11 +93,17 @@ export function HomeroomManagement() {
     }
   };
 
+  // --- 4. NAVIGATION HANDLER ---
+  const handleStudentClick = (studentId: string) => {
+    // This pushes the user to the performance page for the specific student ID
+    navigate(`/student-performance/${studentId}`); 
+  };
+
   // --- Calculations for UI ---
   const presentCount = studentList.filter((s) => s.today_status === 'present').length;
   const absentCount = studentList.filter((s) => s.today_status === 'absent').length;
   const lateCount = studentList.filter((s) => s.today_status === 'late').length;
-  const unmarkedCount = studentList.filter((s) => !s.today_status).length; // Check for null
+  const unmarkedCount = studentList.filter((s) => !s.today_status).length; 
 
   const attendanceData = [
     { name: 'Present', value: presentCount, color: '#10b981' },
@@ -142,7 +139,7 @@ export function HomeroomManagement() {
                 </div>
               </div>
 
-              {/* Date Picker (Visual Only for now) */}
+              {/* Date Picker */}
               <div className="col-span-4 flex justify-center">
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2 px-4 py-3 bg-white border-2 border-gray-200 rounded-lg cursor-pointer">
@@ -154,57 +151,29 @@ export function HomeroomManagement() {
 
               {/* Action */}
               <div className="col-span-4 flex justify-end gap-3">
-                 <Button
-                  onClick={handleMarkAllPresent}
-                  className="bg-[#10b981] hover:bg-emerald-600 text-white px-6 h-14 shadow-lg"
-                >
-                  <Check className="h-5 w-5 mr-2" />
-                  Mark All Present
+                 <Button onClick={handleMarkAllPresent} className="bg-[#10b981] hover:bg-emerald-600 text-white px-6 h-14 shadow-lg">
+                  <Check className="h-5 w-5 mr-2" /> Mark All Present
                 </Button>
               </div>
             </div>
 
             {/* Status Bar */}
             <div className="grid grid-cols-4 gap-4 mt-6 pt-6 border-t border-gray-200">
-              {/* Present */}
               <div className="flex items-center gap-3 p-3 bg-green-50 rounded-lg border border-green-200">
-                <div className="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
-                  <Check className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-600">Present</div>
-                  <div className="text-xl font-bold text-gray-900">{presentCount}</div>
-                </div>
+                <div className="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center"><Check className="h-5 w-5 text-white" /></div>
+                <div><div className="text-xs text-gray-600">Present</div><div className="text-xl font-bold text-gray-900">{presentCount}</div></div>
               </div>
-              {/* Absent */}
               <div className="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-200">
-                <div className="w-10 h-10 bg-red-500 rounded-lg flex items-center justify-center">
-                  <AlertTriangle className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-600">Absent</div>
-                  <div className="text-xl font-bold text-gray-900">{absentCount}</div>
-                </div>
+                <div className="w-10 h-10 bg-red-500 rounded-lg flex items-center justify-center"><AlertTriangle className="h-5 w-5 text-white" /></div>
+                <div><div className="text-xs text-gray-600">Absent</div><div className="text-xl font-bold text-gray-900">{absentCount}</div></div>
               </div>
-              {/* Late */}
                <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-lg border border-amber-200">
-                <div className="w-10 h-10 bg-amber-500 rounded-lg flex items-center justify-center">
-                  <Clock className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-600">Late</div>
-                  <div className="text-xl font-bold text-gray-900">{lateCount}</div>
-                </div>
+                <div className="w-10 h-10 bg-amber-500 rounded-lg flex items-center justify-center"><Clock className="h-5 w-5 text-white" /></div>
+                <div><div className="text-xs text-gray-600">Late</div><div className="text-xl font-bold text-gray-900">{lateCount}</div></div>
               </div>
-              {/* Unmarked */}
                <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                <div className="w-10 h-10 bg-gray-400 rounded-lg flex items-center justify-center">
-                  <Users className="h-5 w-5 text-white" />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-600">Unmarked</div>
-                  <div className="text-xl font-bold text-gray-900">{unmarkedCount}</div>
-                </div>
+                <div className="w-10 h-10 bg-gray-400 rounded-lg flex items-center justify-center"><Users className="h-5 w-5 text-white" /></div>
+                <div><div className="text-xs text-gray-600">Unmarked</div><div className="text-xl font-bold text-gray-900">{unmarkedCount}</div></div>
               </div>
             </div>
           </CardContent>
@@ -222,28 +191,34 @@ export function HomeroomManagement() {
                   {studentList.map((student, index) => (
                     <div key={student.id} className={`p-4 hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}`}>
                       <div className="flex items-center gap-4">
-                        <Avatar className="h-12 w-12 ring-2 ring-gray-200">
-                          <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${student.name}`} />
-                          <AvatarFallback>ST</AvatarFallback>
-                        </Avatar>
                         
-                        <div className="flex-1 min-w-0">
-                          <h4 className="text-sm font-semibold text-gray-900 mb-0.5">{student.name}</h4>
-                          <div className="flex items-center gap-2">
-                             <span className="text-xs text-gray-500">Rate: {student.attendance_rate ? Math.round(student.attendance_rate) : 100}%</span>
-                             <span className="text-xs text-gray-500">•</span>
-                             <span className="text-xs text-gray-500">Absences: {student.absence_count}</span>
-                          </div>
+                        {/* --- CLICKABLE STUDENT AREA --- */}
+                        <div 
+                            className="flex items-center gap-4 flex-1 cursor-pointer group" 
+                            onClick={() => handleStudentClick(student.id)}
+                        >
+                            <Avatar className="h-12 w-12 ring-2 ring-gray-200 group-hover:ring-blue-300 transition-all">
+                            <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${student.name}`} />
+                            <AvatarFallback>ST</AvatarFallback>
+                            </Avatar>
+                            
+                            <div className="flex-1 min-w-0">
+                            <h4 className="text-sm font-semibold text-gray-900 mb-0.5 group-hover:text-blue-600 transition-colors">{student.name}</h4>
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs text-gray-500">Rate: {student.attendance_rate ? Math.round(student.attendance_rate) : 100}%</span>
+                                <span className="text-xs text-gray-500">•</span>
+                                <span className="text-xs text-gray-500">Absences: {student.absence_count}</span>
+                            </div>
+                            </div>
                         </div>
+                        {/* ----------------------------- */}
 
                         {/* Toggle Buttons */}
                         <div className="flex-shrink-0">
                           <ToggleGroup
                             type="single"
                             value={student.today_status || ''}
-                            onValueChange={(val) => {
-                                if(val) handleAttendanceChange(student.id, val);
-                            }}
+                            onValueChange={(val) => { if(val) handleAttendanceChange(student.id, val); }}
                             className="gap-2"
                           >
                              <ToggleGroupItem value="present" className={`px-4 py-2 text-xs font-semibold ${student.today_status === 'present' ? 'bg-green-500 text-white' : 'bg-white border-2 border-green-200 text-green-700'}`}>
@@ -258,7 +233,7 @@ export function HomeroomManagement() {
                           </ToggleGroup>
                         </div>
                         
-                         {/* Sparkline (Mocked data for now) */}
+                         {/* Sparkline */}
                         <div className="flex-shrink-0 text-right w-24">
                            <Sparkline data={[]} />
                         </div>
@@ -272,7 +247,6 @@ export function HomeroomManagement() {
 
           {/* Right Sidebar */}
           <div className="col-span-4 space-y-6">
-            {/* Donut Chart */}
             <Card className="border border-gray-200 shadow-lg">
                <CardHeader className="border-b border-gray-200 bg-gray-50">
                 <CardTitle className="text-base">Overview</CardTitle>
@@ -295,7 +269,6 @@ export function HomeroomManagement() {
               </CardContent>
             </Card>
 
-            {/* Frequent Absentees (Dynamic) */}
             <Card className="border border-gray-200 shadow-lg">
               <CardHeader className="border-b border-gray-200 bg-red-50">
                 <div className="flex items-center gap-2">
@@ -305,7 +278,11 @@ export function HomeroomManagement() {
               </CardHeader>
               <CardContent className="p-4 space-y-3">
                 {absentees.map((absentee) => (
-                   <div key={absentee.id} className="flex items-center gap-3 p-3 bg-white border border-red-100 rounded-lg">
+                   <div 
+                        key={absentee.id} 
+                        className="flex items-center gap-3 p-3 bg-white border border-red-100 rounded-lg cursor-pointer hover:bg-red-50 transition-colors"
+                        onClick={() => handleStudentClick(absentee.id)} // <--- CLICKABLE ABSENTEE
+                   >
                       <Avatar className="h-10 w-10 ring-2 ring-red-200">
                         <AvatarImage src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${absentee.name}`} />
                         <AvatarFallback>AB</AvatarFallback>
