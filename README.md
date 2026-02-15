@@ -36,10 +36,21 @@ Moving from reactive "End-of-Term" reports to live data.
 * **Encryption:** AES-256 standards for all sensitive student academic records.
 
 ## 📈 Roadmap
-- **Phase 01:** Requirements Exploration & Dx Analysis [Current]
+- **Phase 01:** Requirements Exploration & Dx Analysis
 - **Phase 02:** Database Architecture & Timetable Logic
 - **Phase 03:** Dashboard UI/UX Development
 - **Phase 04:** Predictive Algorithm Deployment & Beta Testing
 
 ---
+## 📈 Testing site
+
+https://step-lms.netlify.app/
+
+
+* principle Acoount Email   - admin@school.edu
+                  * PS      - admin123
+ * administration Acoount Email     - abc@abc.com
+                  * PS              - 123
+* * Teacher Account   * Email   - teacher@school.edu
+                      * PS      - teacher123
 *Developed as part of the Phase 01 Deliverable for School Management Digital Transformation.*
