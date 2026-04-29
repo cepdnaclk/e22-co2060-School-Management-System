@@ -9,6 +9,7 @@ import { TeacherGrading } from '@/app/components/TeacherGrading';
 import { TeacherDashboard } from '@/app/components/TeacherDashboard';
 import { AdminUserManagement } from '@/app/components/AdminUserManagement';
 
+
 // 1. Remove 'loginpage' from here—the login is a "gate", not a dashboard page
 type View = 'student' | 'enhanced' | 'teacher' | 'teacherDash' | 'mobile' | 'principal' | 'homeroom' | 'admin' | 'analytics';
 
