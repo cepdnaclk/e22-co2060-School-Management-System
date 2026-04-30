@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+// src/apiConfig.js
+export const API_BASE_URL = "https://step-58cj.onrender.com";
 import { Search, Filter, UserPlus, MoreVertical, Edit, Trash2, Mail } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
@@ -38,19 +40,6 @@ import {
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
 
-const studentRecords = [
-  { id: 'STU001', name: 'Emily Chen', enrolledClass: 'Grade 11-A', status: 'active', email: 'emily.chen@school.edu' },
-  { id: 'STU002', name: 'Michael Rodriguez', enrolledClass: 'Grade 11-B', status: 'active', email: 'michael.r@school.edu' },
-  { id: 'STU003', name: 'Sarah Johnson', enrolledClass: 'Grade 12-A', status: 'active', email: 'sarah.j@school.edu' },
-  { id: 'STU004', name: 'David Kim', enrolledClass: 'Grade 10-C', status: 'inactive', email: 'david.kim@school.edu' },
-  { id: 'STU005', name: 'Jessica Martinez', enrolledClass: 'Grade 11-A', status: 'active', email: 'jessica.m@school.edu' },
-  { id: 'STU006', name: 'Ryan Thompson', enrolledClass: 'Grade 12-B', status: 'active', email: 'ryan.t@school.edu' },
-  { id: 'STU007', name: 'Amanda Lee', enrolledClass: 'Grade 11-C', status: 'active', email: 'amanda.lee@school.edu' },
-  { id: 'STU008', name: 'Brandon White', enrolledClass: 'Grade 10-A', status: 'pending', email: 'brandon.w@school.edu' },
-  { id: 'STU009', name: 'Olivia Brown', enrolledClass: 'Grade 12-A', status: 'active', email: 'olivia.b@school.edu' },
-  { id: 'STU010', name: 'Daniel Garcia', enrolledClass: 'Grade 11-B', status: 'active', email: 'daniel.g@school.edu' },
-];
-
 const getStatusBadge = (status: string) => {
   switch (status) {
     case 'active':
@@ -66,7 +55,15 @@ const getStatusBadge = (status: string) => {
 
 export function AdminUserManagement() {
   // 1. ALL STATES AT THE TOP
-  const [records, setRecords] = useState(studentRecords);
+  const [records, setRecords] = useState([]); 
+
+  // FETCH DATA FROM MYSQL ON LOAD
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/students`)
+      .then(res => res.json())
+      .then(data => setRecords(data))
+      .catch(err => console.log(err));
+  }, []); // Empty array means run once on load
   const [searchTerm, setSearchTerm] = useState('');
   const [gradeFilter, setGradeFilter] = useState('all');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -90,10 +87,18 @@ const confirmDelete = (id: string) => {
 };
 
 // 2. Triggered when you click "Continue" in the dialog
-const executeDelete = () => {
+const executeDelete = async () => {
   if (deleteId) {
-    setRecords(records.filter(record => record.id !== deleteId));
-    setDeleteId(null); // Close dialog
+    try {
+      await fetch(`${API_BASE_URL}/students/${deleteId}`, {
+        method: 'DELETE'
+      });
+      // Update UI locally without reload
+      setRecords(records.filter(record => record.id !== deleteId));
+      setDeleteId(null);
+    } catch (err) {
+      console.log(err);
+    }
   }
 };
 
@@ -108,37 +113,58 @@ const executeDelete = () => {
     setIsFormOpen(true); // Open the form
   };
 
-  const handleUpdateStudent = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Update the specific student in the array
-    setRecords(records.map(r => r.id === editingId ? { ...newStudent, id: editingId } : r));
-    
-    // Reset States
-    setEditingId(null);
-    setIsFormOpen(false);
-    setNewStudent({ name: '', email: '', enrolledClass: 'Grade 10-A', status: 'active' });
-  };
+  const handleUpdateStudent = async (e) => {
+  e.preventDefault();
+  try {
+    await fetch(`${API_BASE_URL}/students/${editingId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newStudent)
+    });
+    window.location.reload(); // Refresh to see changes
+  } catch (err) {
+    console.log(err);
+  }
+};
 
-  const handleAddStudent = (e: React.FormEvent) => {
-    e.preventDefault();
-    const studentWithId = {
-      ...newStudent,
-      id: `STU${Math.floor(Math.random() * 1000)}`,
-    };
-    setRecords([studentWithId, ...records]);
-    setIsFormOpen(false);
-    setNewStudent({ name: '', email: '', enrolledClass: 'Grade 10-A', status: 'active' }); // Reset form
-  };
+  const handleAddStudent = async (e) => {
+  e.preventDefault();
+  try {
+    await fetch(`${API_BASE_URL}/students`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newStudent)
+    });
+    
+    // Refresh the list automatically
+    window.location.reload(); 
+    // OR create a fetchStudents() function to call here for smoother UX
+    
+  } catch (err) {
+    console.log(err);
+  }
+};
 
   // 3. Filter Logic
-  const filteredRecords = records.filter((record) => {
-    const matchesSearch =
-      record.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      record.email.toLowerCase().includes(searchTerm.toLowerCase());
+  // 3. Filter Logic (FIXED)
+  const filteredRecords = records.filter((record: any) => {
+    // 1. Handle potential database field mismatch (camelCase vs snake_case)
+    const studentClass = record.enrolledClass || record.enrolled_class || '';
+    const studentName = record.name || '';
+    const studentEmail = record.email || '';
+    const studentId = String(record.id || '');
 
+    // 2. Search Filter
+    const matchesSearch =
+      studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      studentEmail.toLowerCase().includes(searchTerm.toLowerCase());
+
+    // 3. Grade Filter (Safe Check)
+    // We check if the class string (e.g., "Grade 10-A") includes the filter (e.g., "Grade 10")
     const matchesGrade =
-      gradeFilter === 'all' || record.enrolledClass.includes(gradeFilter);
+      gradeFilter === 'all' || 
+      (studentClass && studentClass.toString().includes(gradeFilter));
 
     return matchesSearch && matchesGrade;
   });
@@ -208,9 +234,14 @@ const executeDelete = () => {
           <SelectValue placeholder="Select Class" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="Grade 10-A">Grade 10-A</SelectItem>
-          <SelectItem value="Grade 11-A">Grade 11-A</SelectItem>
-          <SelectItem value="Grade 12-A">Grade 12-A</SelectItem>
+          <SelectItem value="Grade 5">Grade 5</SelectItem>
+          <SelectItem value="Grade 6">Grade 6</SelectItem>
+          <SelectItem value="Grade 7">Grade 7</SelectItem>
+          <SelectItem value="Grade 8">Grade 8</SelectItem>
+          <SelectItem value="Grade 9">Grade 9</SelectItem>
+          <SelectItem value="Grade 10">Grade 10</SelectItem>
+          <SelectItem value="Grade 11">Grade 11</SelectItem>
+          <SelectItem value="Grade 12">Grade 12</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -331,7 +362,7 @@ const executeDelete = () => {
                           {record.email}
                         </div>
                       </TableCell>
-                      <TableCell>{record.enrolledClass}</TableCell>
+                      <TableCell>{record.enrolled_class}</TableCell>
                       <TableCell>{getStatusBadge(record.status)}</TableCell>
                       
                       {/* --- FIXED DROPDOWN SECTION --- */}
