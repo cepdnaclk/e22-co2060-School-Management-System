@@ -63,20 +63,6 @@ interface Announcement {
   priority: "high" | "medium" | "low";
 }
 
-interface TimetableRow {
-  id: number;
-  day_of_week: string;
-  "7:45 - 8:25 AM": string;
-  "8:25 - 9:05 AM": string;
-  "9:05 - 9:45 AM": string;
-  "9:45 - 10:25 AM": string;
-  "10:25 - 11:05 AM": string;
-  "11:05 - 11:30 AM": string;
-  "11:30 - 12:10 PM": string;
-  "12:10 - 12:50 PM": string;
-  "12:50 - 1:30 PM": string;
-}
-
 const homeroomStudents: Student[] = [
   {
     id: "S001",
@@ -249,6 +235,59 @@ export function TeacherDashboard() {
   // 1. New state for the vertical sidebar schedule
   const [dailySchedule, setDailySchedule] = useState<ClassSession[]>([]);
 
+  // 1. Real-time clock state
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  // 2. Make the clock tick every 60 seconds
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 3. Count today's classes (ignoring Free periods and Intervals)
+  const validClasses = dailySchedule.filter(
+    (session) => session.subject !== "Free" && session.subject !== "Interval",
+  ).length;
+
+  // We will set relief to 0 for now until you add a specific relief table to the DB
+  const reliefClasses = dailySchedule.filter(
+    (session) => session.type === "relief",
+  ).length;
+
+  // 4. Calculate the "Current Period" based on the actual clock time
+  const getCurrentSession = () => {
+    const currentHours = currentTime.getHours();
+    const currentMinutes = currentTime.getMinutes();
+    const timeInMinutes = currentHours * 60 + currentMinutes;
+
+    for (const session of dailySchedule) {
+      if (!session.time.includes("-")) continue;
+
+      const parts = session.time.split("-");
+      if (parts.length !== 2) continue;
+
+      const parseTime = (timeStr: string) => {
+        const [h, m] = timeStr.trim().split(":").map(Number);
+        return h * 60 + m;
+      };
+
+      const startInMins = parseTime(parts[0]);
+      const endInMins = parseTime(parts[1]);
+
+      if (timeInMinutes >= startInMins && timeInMinutes <= endInMins) {
+        return session;
+      }
+    }
+    return null;
+  };
+
+  const activeSession = getCurrentSession();
+  const formattedTime = currentTime.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
   // 2. Fetch and transform the database row into vertical sessions
   useEffect(() => {
     fetch("http://localhost:8081/api/timetable/1")
@@ -297,10 +336,27 @@ export function TeacherDashboard() {
                 grade = parts[1].replace(")", "").trim();
               }
 
-              // Simple logic to mimic the "Completed / Now / Upcoming" badges from your screenshot
+              // SMART LOGIC
               let status: "completed" | "current" | "upcoming" = "upcoming";
-              if (idCounter <= 2) status = "completed";
-              else if (idCounter === 3) status = "current";
+              const [startStr, endStr] = timeLabel.split(" - ");
+
+              // Convert the class times into pure minutes for easy math
+              const startMins =
+                parseInt(startStr.split(":")[0]) * 60 +
+                parseInt(startStr.split(":")[1]);
+              const endMins =
+                parseInt(endStr.split(":")[0]) * 60 +
+                parseInt(endStr.split(":")[1]);
+
+              // Check the real-world time
+              const now = new Date();
+              const currentMins = now.getHours() * 60 + now.getMinutes();
+
+              if (currentMins > endMins) {
+                status = "completed"; // Time has passed
+              } else if (currentMins >= startMins && currentMins <= endMins) {
+                status = "current"; // We are in this class right now
+              }
 
               parsedSessions.push({
                 id: String(idCounter++),
@@ -435,13 +491,16 @@ export function TeacherDashboard() {
                   Welcome back, Mr. Chen
                 </h1>
                 <p className="text-sm text-white/80">
-                  You have 6 classes and 2 relief periods today
+                  You have {validClasses} classes and {reliefClasses} relief
+                  periods today
                 </p>
               </div>
               <div className="text-right">
-                <div className="text-3xl font-bold">10:15 AM</div>
+                <div className="text-3xl font-bold">{formattedTime}</div>
                 <div className="text-sm text-white/80">
-                  Current Period: Relief - Grade 10-C
+                  {activeSession
+                    ? `Current Period: ${activeSession.subject}`
+                    : "Currently: Free / No Active Class"}
                 </div>
               </div>
             </div>
