@@ -288,9 +288,14 @@ export function TeacherDashboard() {
     hour12: true,
   });
 
+
   // 2. Fetch and transform the database row into vertical sessions
   useEffect(() => {
-    fetch("http://localhost:8081/api/timetable/1")
+    // 1. Get the ID from localStorage
+    const teacherId = localStorage.getItem("loggedInUserId") || "1";
+
+    // 2. Inject it into the URL using backticks ` ` instead of quotes ' '
+    fetch(`http://localhost:8081/api/timetable/${teacherId}`)
       .then((response) => response.json())
       .then((data) => {
         // Find Monday's schedule (or fallback to the first row)
@@ -387,6 +392,8 @@ export function TeacherDashboard() {
       })
       .catch((error) => console.error("Error fetching timetable:", error));
   }, []);
+
+  const teacherName = localStorage.getItem('userName') || 'Teacher';
 
   const navItems = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -488,7 +495,7 @@ export function TeacherDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-2xl font-bold mb-1">
-                  Welcome back, Mr. Chen
+                  Welcome back, {teacherName}
                 </h1>
                 <p className="text-sm text-white/80">
                   You have {validClasses} classes and {reliefClasses} relief
