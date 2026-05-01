@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-export const API_BASE_URL = "https://step-58cj.onrender.com";
+import { API_BASE_URL } from "../../apiConfig";
 import { useNavigate } from 'react-router-dom'; // 1. Import Router Hook
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
