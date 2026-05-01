@@ -10,30 +10,36 @@ import { TeacherGrading } from '@/app/components/TeacherGrading';
 import { TeacherDashboard } from '@/app/components/TeacherDashboard';
 import { AdminUserManagement } from '@/app/components/AdminUserManagement';
 import { ManageAccounts } from '@/app/components/ManageAccounts';
+import { StudentMarkEntry } from '@/app/components/StudentMarksEnter';
 
 export default function App() {
   const navigate = useNavigate(); // Now we can use this hook in App too!
   const location = useLocation();
   
-  // Login State
+// Login State
   const [user, setUser] = useState<{ isLoggedIn: boolean; role: string | null }>(() => {
-    // Optional: Persist login across refreshes
-    const saved = localStorage.getItem('user');
-    return saved ? JSON.parse(saved) : { isLoggedIn: false, role: null };
-  });
+    
+    const savedAppUser = localStorage.getItem('user');
+    if (savedAppUser) return JSON.parse(savedAppUser);
 
+    
+    const savedRole = localStorage.getItem('userRole'); 
+    if (savedRole) return { isLoggedIn: true, role: savedRole };
+
+    
+    return { isLoggedIn: false, role: null };
+  });
   useEffect(() => {
     localStorage.setItem('user', JSON.stringify(user));
   }, [user]);
 
-  const handleLogin = (role: string) => {
+const handleLogin = (role: string) => {
     setUser({ isLoggedIn: true, role });
-    // Navigate to default page based on role immediately after login
     if (role === 'principal') navigate('/principal');
-    else if (role === 'homeroom') navigate('/homeroom');
+    else if (role === 'teacher') navigate('/teacher-dash'); // Teacher ව මේකට යවනවා
     else if (role === 'admin') navigate('/admin');
     else if (role === 'student') navigate('/student');
-    else navigate('/homeroom');
+    else navigate('/homeroom'); 
   };
 
   const handleLogout = () => {
@@ -57,10 +63,16 @@ export default function App() {
       
       <main className="p-6">
         {/* 2. DEFINE ROUTES (No BrowserRouter wrapper needed here) */}
+        
         <Routes>
-          {/* Default Route */}
-          <Route path="/" element={<Navigate to="/homeroom" replace />} />
-
+          {/* Default Route - Role එක අනුව යවන තැන වෙනස් කරනවා */}
+          <Route path="/" element={
+            user.role === 'principal' ? <Navigate to="/principal" replace /> :
+            user.role === 'teacher' ? <Navigate to="/teacher-dash" replace /> :
+            user.role === 'admin' ? <Navigate to="/admin" replace /> :
+            user.role === 'student' ? <Navigate to="/student" replace /> :
+            <Navigate to="/homeroom" replace />
+          } />
           {/* Core Routes */}
           
           <Route path="/teacher-dash" element={<TeacherDashboard />} />
@@ -70,6 +82,7 @@ export default function App() {
           <Route path="/admin" element={<AdminUserManagement />} />
           <Route path="/grading" element={<TeacherGrading />} />
           <Route path="/accounts" element={<ManageAccounts />} />
+          <Route path="/StudentMarkEntry" element={<StudentMarkEntry />} />
 
           {/* Dynamic Route for Student Performance */}
           {/* 1. Default Route (No ID) - Redirects to Class 1 or shows a "Select Class" screen */}

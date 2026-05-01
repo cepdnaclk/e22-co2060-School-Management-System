@@ -10,15 +10,15 @@ app.use(express.json()); // Allows sending JSON data
 
 // 1. Create a Pool instead of a single connection
 const db = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    port: process.env.DB_PORT || 3306,
+    host: 'localhost',
+    user: 'root',
+    password: 'MySql@123@Janith',
+    database: 'school_lms_db', 
+    port: 3306,
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
-    enableKeepAlive: true, // Crucial for cloud databases
+    enableKeepAlive: true,
     keepAliveInitialDelay: 10000
 });
 
@@ -716,9 +716,9 @@ app.delete('/users/:id', (req, res) => {
 
 app.use(cors({
     origin: [
-        "https://step-lms.netlify.app/" // Replace with your actual Netlify URL
-        // "http://localhost:3000",              // Keep this for local testing
-        // "http://localhost:5173"               // For Vite testing
+        "https://step-lms.netlify.app/", 
+        "http://localhost:3000",              
+        "http://localhost:5173" 
     ],
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true

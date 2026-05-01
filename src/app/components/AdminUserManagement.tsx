@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 // src/apiConfig.js
-export const API_BASE_URL = "https://step-58cj.onrender.com";
+import { API_BASE_URL } from '../../apiConfig';
 import { Search, Filter, UserPlus, MoreVertical, Edit, Trash2, Mail } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
