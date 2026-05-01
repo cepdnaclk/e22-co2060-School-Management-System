@@ -718,16 +718,19 @@ app.delete('/users/:id', (req, res) => {
     });
 });
 
-app.get("/api/timetable", (req, res) => {
-  // A simple query to grab everything from your table
-  const sql = "SELECT * FROM teacher_timetable";
+// --- TIMETABLE ENDPOINTS ---
+// Notice we added /:teacherId to the URL
+app.get("/api/timetable/:teacherId", (req, res) => {
+  const teacherId = req.params.teacherId;
+  
+  // Now we filter by the teacher_id!
+  const sql = "SELECT * FROM teacher_timetable WHERE teacher_id = ?";
 
-  db.query(sql, (err, results) => {
+  db.query(sql, [teacherId], (err, results) => {
     if (err) {
       console.error("Database error:", err);
       return res.status(500).json({ error: "Failed to fetch timetable" });
     }
-    // Send the database rows back to React as JSON
     return res.json(results);
   });
 });

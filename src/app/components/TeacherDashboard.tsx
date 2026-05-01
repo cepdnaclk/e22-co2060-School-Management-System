@@ -251,7 +251,7 @@ export function TeacherDashboard() {
 
   // 2. Fetch and transform the database row into vertical sessions
   useEffect(() => {
-    fetch("http://localhost:8081/api/timetable")
+    fetch("http://localhost:8081/api/timetable/1")
       .then((response) => response.json())
       .then((data) => {
         // Find Monday's schedule (or fallback to the first row)
