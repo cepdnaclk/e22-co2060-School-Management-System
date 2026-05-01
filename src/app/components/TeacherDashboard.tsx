@@ -515,41 +515,6 @@ export function TeacherDashboard() {
 
           {/* Quick Actions & Announcements Row */}
           <div className="grid grid-cols-2 gap-6">
-            {/* Quick Actions */}
-            <Card className="border border-gray-200 shadow-md">
-              <CardHeader className="border-b border-gray-100 bg-gray-50">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <div
-                    className="w-8 h-8 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: "#14b8a6" }}
-                  >
-                    <Check className="h-4 w-4 text-white" />
-                  </div>
-                  Quick Actions
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-6 space-y-3">
-                <Button className="w-full justify-start bg-[#1e3a8a] hover:bg-[#1e40af] text-white shadow-sm">
-                  <Users className="h-4 w-4 mr-3" />
-                  Mark Attendance - Grade 11-A
-                </Button>
-                <Button
-                  variant="outline"
-                  className="w-full justify-start border-[#14b8a6] text-[#14b8a6] hover:bg-teal-50"
-                >
-                  <GraduationCap className="h-4 w-4 mr-3" />
-                  Enter Grades
-                </Button>
-                <Button variant="outline" className="w-full justify-start">
-                  <BookOpen className="h-4 w-4 mr-3" />
-                  Upload Class Materials
-                </Button>
-                <Button variant="outline" className="w-full justify-start">
-                  <Calendar className="h-4 w-4 mr-3" />
-                  Schedule Makeup Class
-                </Button>
-              </CardContent>
-            </Card>
 
             {/* Announcements */}
             <Card className="border border-gray-200 shadow-md">
