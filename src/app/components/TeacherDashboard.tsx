@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   LayoutDashboard,
   BookOpen,
@@ -63,80 +63,19 @@ interface Announcement {
   priority: "high" | "medium" | "low";
 }
 
-const todaySchedule: ClassSession[] = [
-  {
-    id: "1",
-    time: "08:00 - 09:00",
-    subject: "Mathematics",
-    grade: "Grade 11-A",
-    room: "A101",
-    type: "regular",
-    status: "completed",
-  },
-  {
-    id: "2",
-    time: "09:00 - 10:00",
-    subject: "Mathematics",
-    grade: "Grade 11-B",
-    room: "A101",
-    type: "regular",
-    status: "completed",
-  },
-  {
-    id: "3",
-    time: "10:00 - 11:00",
-    subject: "Relief Period",
-    grade: "Grade 10-C",
-    room: "B205",
-    type: "relief",
-    status: "current",
-  },
-  {
-    id: "4",
-    time: "11:00 - 12:00",
-    subject: "Mathematics",
-    grade: "Grade 12-A",
-    room: "A101",
-    type: "regular",
-    status: "upcoming",
-  },
-  {
-    id: "5",
-    time: "12:00 - 13:00",
-    subject: "Lunch Break",
-    grade: "-",
-    room: "-",
-    type: "regular",
-    status: "upcoming",
-  },
-  {
-    id: "6",
-    time: "13:00 - 14:00",
-    subject: "Mathematics",
-    grade: "Grade 11-A",
-    room: "A101",
-    type: "regular",
-    status: "upcoming",
-  },
-  {
-    id: "7",
-    time: "14:00 - 15:00",
-    subject: "Relief Period",
-    grade: "Grade 9-B",
-    room: "C102",
-    type: "relief",
-    status: "upcoming",
-  },
-  {
-    id: "8",
-    time: "15:00 - 16:00",
-    subject: "Faculty Meeting",
-    grade: "-",
-    room: "Staff Room",
-    type: "regular",
-    status: "upcoming",
-  },
-];
+interface TimetableRow {
+  id: number;
+  day_of_week: string;
+  "7:45 - 8:25 AM": string;
+  "8:25 - 9:05 AM": string;
+  "9:05 - 9:45 AM": string;
+  "9:45 - 10:25 AM": string;
+  "10:25 - 11:05 AM": string;
+  "11:05 - 11:30 AM": string;
+  "11:30 - 12:10 PM": string;
+  "12:10 - 12:50 PM": string;
+  "12:50 - 1:30 PM": string;
+}
 
 const homeroomStudents: Student[] = [
   {
@@ -307,6 +246,92 @@ export function TeacherDashboard() {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [activeNav, setActiveNav] = useState("dashboard");
 
+  // 1. New state for the vertical sidebar schedule
+  const [dailySchedule, setDailySchedule] = useState<ClassSession[]>([]);
+
+  // 2. Fetch and transform the database row into vertical sessions
+  useEffect(() => {
+    fetch("http://localhost:8081/api/timetable")
+      .then((response) => response.json())
+      .then((data) => {
+        // Find Monday's schedule (or fallback to the first row)
+        // 1. Ask JavaScript what day of the week it is right now
+        const currentDayName = new Date().toLocaleDateString("en-US", {
+          weekday: "long",
+        });
+
+        // 2. Try to find the matching row in your database for today
+        let todayRow = data.find(
+          (row: any) => row.day_of_week === currentDayName,
+        );
+
+        // 3. Fallback logic: If it's Saturday or Sunday (or a day with no schedule),
+        // let's show Monday's schedule so your UI isn't empty during weekend testing!
+        if (!todayRow) {
+          todayRow =
+            data.find((row: any) => row.day_of_week === "Monday") || data[0];
+        }
+
+        if (todayRow) {
+          const parsedSessions: ClassSession[] = [];
+          let idCounter = 1;
+
+          // Helper function to map a DB column into a ClassSession card
+          const addSession = (dbKey: string, timeLabel: string) => {
+            const dbValue = todayRow[dbKey];
+
+            // Only create a card if the cell is not empty or "-"
+            if (dbValue && dbValue !== "-" && dbValue.trim() !== "") {
+              let subject = dbValue;
+              let grade = "-";
+              let type: "regular" | "relief" = dbValue
+                .toLowerCase()
+                .includes("relief")
+                ? "relief"
+                : "regular";
+
+              // Split "Math (10-A)" into Subject: "Math" and Grade: "10-A"
+              if (dbValue.includes("(") && dbValue.includes(")")) {
+                const parts = dbValue.split("(");
+                subject = parts[0].trim();
+                grade = parts[1].replace(")", "").trim();
+              }
+
+              // Simple logic to mimic the "Completed / Now / Upcoming" badges from your screenshot
+              let status: "completed" | "current" | "upcoming" = "upcoming";
+              if (idCounter <= 2) status = "completed";
+              else if (idCounter === 3) status = "current";
+
+              parsedSessions.push({
+                id: String(idCounter++),
+                time: timeLabel,
+                subject: subject,
+                grade: grade,
+                room: "-", // Room isn't in DB yet, defaulting to "-"
+                type: type,
+                status: status,
+              });
+            }
+          };
+
+          // Map your specific DB columns to the UI time labels
+          addSession("7:45 - 8:25 AM", "07:45 - 08:25");
+          addSession("8:25 - 9:05 AM", "08:25 - 09:05");
+          addSession("9:05 - 9:45 AM", "09:05 - 09:45");
+          addSession("9:45 - 10:25 AM", "09:45 - 10:25");
+          addSession("10:25 - 11:05 AM", "10:25 - 11:05");
+          addSession("11:05 - 11:30 AM", "11:05 - 11:30"); // Interval
+          addSession("11:30 - 12:10 PM", "11:30 - 12:10");
+          addSession("12:10 - 12:50 PM", "12:10 - 12:50");
+          addSession("12:50 - 1:30 PM", "12:50 - 13:30");
+
+          // Update the UI
+          setDailySchedule(parsedSessions);
+        }
+      })
+      .catch((error) => console.error("Error fetching timetable:", error));
+  }, []);
+
   const navItems = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { id: "classes", icon: BookOpen, label: "Classes" },
@@ -335,14 +360,19 @@ export function TeacherDashboard() {
                   Daily Schedule
                 </h2>
                 <p className="text-xs text-gray-500">
-                  Saturday, January 17, 2026
+                  {new Date().toLocaleDateString("en-US", {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })}
                 </p>
               </div>
             </div>
           </div>
 
           <div className="space-y-3">
-            {todaySchedule.map((session) => (
+            {dailySchedule.map((session) => (
               <Card
                 key={session.id}
                 className={`border shadow-sm transition-all ${

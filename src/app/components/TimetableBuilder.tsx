@@ -20,14 +20,15 @@ interface TimeSlot {
 }
 
 const timeSlots: TimeSlot[] = [
-  { time: '08:00', label: '8:00 - 9:00 AM' },
-  { time: '09:00', label: '9:00 - 10:00 AM' },
-  { time: '10:00', label: '10:00 - 11:00 AM' },
-  { time: '11:00', label: '11:00 AM - 12:00 PM' },
-  { time: '12:00', label: '12:00 - 1:00 PM' },
-  { time: '13:00', label: '1:00 - 2:00 PM' },
-  { time: '14:00', label: '2:00 - 3:00 PM' },
-  { time: '15:00', label: '3:00 - 4:00 PM' },
+  { time: "07:45", label: "7:45 - 8:25 AM" },
+  { time: "08:25", label: "8:25 - 9:05 AM" },
+  { time: "09:05", label: "9:05 - 9:45 AM" },
+  { time: "09:45", label: "9:45 AM - 10:25 PM" },
+  { time: "10:25", label: "10:25 - 11:05 PM" },
+  { time: "11:05", label: "11:05 - 11:30 PM" },
+  { time: "11:30", label: "11:30 - 12:10 PM" },
+  { time: "12:10", label: "12:10 - 12:50 PM" },
+  { time: "12:50", label: "12:50 - 13:30 PM" },
 ];
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];

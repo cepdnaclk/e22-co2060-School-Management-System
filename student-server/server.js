@@ -3,7 +3,15 @@ const mysql = require('mysql2');
 const cors = require('cors');
 
 const app = express();
-app.use(cors()); // Allows React to talk to this server
+app.use(cors({
+    origin: [
+        "https://step-lms.netlify.app", // Remove the trailing slash here just to be safe
+        "http://localhost:3000",
+        "http://localhost:5173"
+    ],
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true
+}));
 app.use(express.json()); // Allows sending JSON data
 
 // 1. Database Connection
@@ -91,10 +99,6 @@ app.delete('/students/:id', (req, res) => {
     });
 });
 
-const PORT = process.env.PORT || 8081;
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server is running on port ${PORT}`);
-});
 // GET: Fetch Dashboard Data for a specific Student
 // DEBUGGING VERSION of the Dashboard Endpoint
 // GET: Fetch Dashboard Data (Crash-Proof Version)
@@ -714,12 +718,31 @@ app.delete('/users/:id', (req, res) => {
     });
 });
 
+app.get("/api/timetable", (req, res) => {
+  // A simple query to grab everything from your table
+  const sql = "SELECT * FROM teacher_timetable";
+
+  db.query(sql, (err, results) => {
+    if (err) {
+      console.error("Database error:", err);
+      return res.status(500).json({ error: "Failed to fetch timetable" });
+    }
+    // Send the database rows back to React as JSON
+    return res.json(results);
+  });
+});
+
 app.use(cors({
     origin: [
-        "https://step-lms.netlify.app/" // Replace with your actual Netlify URL
-        // "http://localhost:3000",              // Keep this for local testing
-        // "http://localhost:5173"               // For Vite testing
+        "https://step-lms.netlify.app/", // Replace with your actual Netlify URL
+         "http://localhost:3000",              // Keep this for local testing
+         "http://localhost:5173"               // For Vite testing
     ],
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
 }));
+
+const PORT = process.env.PORT || 8081;
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server is running on port ${PORT}`);
+});
