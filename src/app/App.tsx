@@ -17,6 +17,8 @@ import { TeacherDashboard } from "@/app/components/TeacherDashboard";
 import { AdminUserManagement } from "@/app/components/AdminUserManagement";
 import { ManageAccounts } from "@/app/components/ManageAccounts";
 import { LeaveForm } from "@/app/components/LeaveForm";
+import { StudentMarkEntry } from "@/app/components/StudentMarksEnter";
+
 
 export default function App() {
   const navigate = useNavigate(); // Now we can use this hook in App too!
@@ -78,7 +80,7 @@ export default function App() {
           <Route path="/student" element={<StudentDashboard />} />
           <Route path="/analytics" element={<EnhancedStudentDashboard />} />
           <Route path="/admin" element={<AdminUserManagement />} />
-          <Route path="/grading" element={<TeacherGrading />} />
+          <Route path="/grading" element={<StudentMarkEntry />} />
           <Route path="/accounts" element={<ManageAccounts />} />
           <Route path="/leave" element={<LeaveForm />} />
 
