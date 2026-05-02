@@ -66,9 +66,9 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
             icon: <Users className="w-4 h-4 mr-2" />,
           },
           {
-            id: "analytics",
-            name: "Analytics",
-            path: "/analytics",
+            id: "leaveForm",
+            name: "Leave Form",
+            path: "/leave",
             icon: <BarChart2 className="w-4 h-4 mr-2" />,
           },
           {
