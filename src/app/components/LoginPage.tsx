@@ -41,16 +41,15 @@ export function LoginPage({ onLogin }) {
             localStorage.setItem('userName', data.name);
 
             // 3. Navigate based on Role
-
             if (data.role === 'principal') {
                 onLogin('principal'); 
             } else if (data.role === 'teacher') {
-                onLogin('teacher'); // 'teacherDash' වෙනුවට කෙලින්ම 'teacher' යවනවා
-            } else if (data.role === 'admin') {
+                onLogin('teacherDash'); 
+            }
+            else if (data.role === 'admin') {
                 onLogin('admin'); 
-            } else if (data.role === 'student') {
-                onLogin('student'); // Student කෙනෙක් ආවොත් එයාටත් යන්න දෙනවා
-            } else {
+            } 
+            else {
                 setError("Unknown user role detected.");
             }
         } else {
