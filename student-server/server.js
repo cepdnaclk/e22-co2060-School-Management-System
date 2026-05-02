@@ -3,17 +3,25 @@ const mysql = require('mysql2');
 const cors = require('cors');
 
 const app = express();
-app.use(cors()); // Allows React to talk to this server
+app.use(cors({
+    origin: [
+        "https://step-lms.netlify.app", // Remove the trailing slash here just to be safe
+        "http://localhost:3000",
+        "http://localhost:5173"
+    ],
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true
+}));
 app.use(express.json()); // Allows sending JSON data
 
 // 1. Database Connection
 
 // 1. Create a Pool instead of a single connection
 const db = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
+    host: "localhost",
+    user: "root",
+    password:"1234",
+    database: "school_lms",
     port: process.env.DB_PORT || 3306,
     waitForConnections: true,
     connectionLimit: 10,
@@ -91,10 +99,6 @@ app.delete('/students/:id', (req, res) => {
     });
 });
 
-const PORT = process.env.PORT || 8081;
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server is running on port ${PORT}`);
-});
 // GET: Fetch Dashboard Data for a specific Student
 // DEBUGGING VERSION of the Dashboard Endpoint
 // GET: Fetch Dashboard Data (Crash-Proof Version)
@@ -646,29 +650,39 @@ app.get('/teachers/available-for-homeroom', (req, res) => {
 });
 // POST: Login Handler
 app.post('/login', (req, res) => {
-    const { email, password } = req.body;
+  const { email, password } = req.body;
+  // Notice the LEFT JOIN! We connect the tables using their shared email address.
+  const sql = `
+    SELECT u.role, u.name, u.id as user_id, t.id as teacher_id 
+    FROM users u 
+    LEFT JOIN teachers t ON u.email = t.email 
+    WHERE u.email = ? AND u.password = ?
+  `;
 
-    const sql = "SELECT * FROM users WHERE email = ? AND password = ?";
-    
-    db.query(sql, [email, password], (err, data) => {
-        if (err) {
-            console.error("Login Error:", err);
-            return res.status(500).json({ message: "Server Error" });
-        }
+  db.query(sql, [email, password], (err, data) => {
+    if (err) {
+      console.error("Login Error:", err);
+      return res.status(500).json({ message: "Server Error" });
+    }
 
-        if (data.length > 0) {
-            const user = data[0];
-            // Return success and the user's role so frontend knows where to redirect
-            return res.json({ 
-                status: "Success", 
-                role: user.role, 
-                name: user.name 
-            });
-        
-        } else {
-            return res.status(401).json({ message: "Invalid email or password" });
-        }
-    });
+    if (data.length > 0) {
+      const user = data[0];
+
+      // The magic: If the logged-in user is a teacher, send back their 'teacher_id' (1). 
+        // If they are an admin or principal, send back their normal 'user_id' (1 or 5).
+        const correctId = user.role === 'teacher' ? user.teacher_id : user.user_id;
+
+      // Return success and the user's role so frontend knows where to redirect
+      return res.json({
+        status: "Success",
+        role: user.role,
+        id: correctId,
+        name: user.name,
+      });
+    } else {
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+  });
 });
 
 // --- USER ACCOUNT MANAGEMENT ---
@@ -714,12 +728,34 @@ app.delete('/users/:id', (req, res) => {
     });
 });
 
+// --- TIMETABLE ENDPOINTS ---
+// Notice we added /:teacherId to the URL
+app.get("/api/timetable/:teacherId", (req, res) => {
+  const teacherId = req.params.teacherId;
+  
+  // Now we filter by the teacher_id!
+  const sql = "SELECT * FROM teacher_timetable WHERE teacher_id = ?";
+
+  db.query(sql, [teacherId], (err, results) => {
+    if (err) {
+      console.error("Database error:", err);
+      return res.status(500).json({ error: "Failed to fetch timetable" });
+    }
+    return res.json(results);
+  });
+});
+
 app.use(cors({
     origin: [
-        "https://step-lms.netlify.app/" // Replace with your actual Netlify URL
-        // "http://localhost:3000",              // Keep this for local testing
-        // "http://localhost:5173"               // For Vite testing
+        "https://step-lms.netlify.app/", // Replace with your actual Netlify URL
+         "http://localhost:3000",              // Keep this for local testing
+         "http://localhost:5173"               // For Vite testing
     ],
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
 }));
+
+const PORT = process.env.PORT || 8081;
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server is running on port ${PORT}`);
+});
