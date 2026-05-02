@@ -2,7 +2,7 @@ import { Calendar, BookOpen, Clock, CheckCircle2, AlertCircle } from 'lucide-rea
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
 import { Progress } from '@/app/components/ui/progress';
-
+import { API_BASE } from '@/config';
 const weekSchedule = [
   { day: 'Mon', date: '13', classes: ['Math 9:00', 'Physics 11:00', 'English 14:00'] },
   { day: 'Tue', date: '14', classes: ['Chemistry 10:00', 'History 13:00'] },
