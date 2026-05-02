@@ -45,7 +45,7 @@ export function LoginPage({ onLogin }) {
             if (data.role === 'principal') {
                 onLogin('principal'); 
             } else if (data.role === 'teacher') {
-                onLogin('teacher'); // 'teacherDash' වෙනුවට කෙලින්ම 'teacher' යවනවා
+                onLogin('teacherDash'); // 'teacherDash' වෙනුවට කෙලින්ම 'teacher' යවනවා
             } else if (data.role === 'admin') {
                 onLogin('admin'); 
             } else if (data.role === 'student') {
