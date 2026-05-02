@@ -1,43 +1,115 @@
-import { useNavigate, useLocation } from 'react-router-dom';
-import { GraduationCap, Bell, Shield, LogOut, LayoutDashboard, Users, ClipboardList, BarChart2, Settings } from 'lucide-react';
+import { useNavigate, useLocation } from "react-router-dom"; // 1. Import Router Hooks
+import {
+  GraduationCap,
+  Bell,
+  Shield,
+  LogOut,
+  LayoutDashboard,
+  Users,
+  ClipboardList,
+  BarChart2,
+} from "lucide-react";
 
 interface NavbarProps {
   currentView: string | null;
-  setView: (view: any) => void;
+  setView: (view: any) => void; // We keep this to prevent errors, but won't use it
   onLogout: () => void;
 }
 
 export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const navigate = useNavigate(); // 2. Hook to change pages
+  const location = useLocation(); // 3. Hook to see current page
+  console.log("Currentview:", currentView); // Debugging line to check current path
 
+  // 4. Define the paths for each role
+
+  // const getNavItems = () => {
+  //     return [
+  //       { id: 'principal', name: 'Principal', path: '/principal', icon: <Shield className="w-4 h-4 mr-2"/> },
+  //       { id: 'homeroom', name: 'Homeroom', path: '/homeroom', icon: <Users className="w-4 h-4 mr-2"/> },
+  //       { id: 'grading', name: 'Teacher', path: '/teacher-dash', icon: <ClipboardList className="w-4 h-4 mr-2"/> },
+  //       { id: 'student', name: 'Student', path: '/student', icon: <LayoutDashboard className="w-4 h-4 mr-2"/> },
+  //       { id: 'admin', name: 'Admin', path: '/admin', icon: <Shield className="w-4 h-4 mr-2"/> },
+  //       { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
+  //     ];
+  //   };
 
   const getNavItems = () => {
     switch (currentView) {
-      case 'principal':
+      case "principal":
         return [
-          { id: 'principal', name: 'Dashboard', path: '/principal', icon: <Shield className="w-4 h-4 mr-2"/> },
-          { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
-          { id: 'StudentMarkEntry', name: 'Grading', path: '/StudentMarkEntry', icon: <ClipboardList className="w-4 h-4 mr-2"/> },
+          {
+            id: "principal",
+            name: "Dashboard",
+            path: "/principal",
+            icon: <Shield className="w-4 h-4 mr-2" />,
+          },
+          {
+            id: "analytics",
+            name: "Analytics",
+            path: "/analytics",
+            icon: <BarChart2 className="w-4 h-4 mr-2" />,
+          },
+          {
+            id: "TimeTable",
+            name: "Time Table",
+            path: "/teacher-dash",
+            icon: <ClipboardList className="w-4 h-4 mr-2" />,
+          },
         ];
-      case 'teacher': // Teacher ට අදාල ලින්ක් ටික
+      case "teacherDash":
         return [
-          { id: 'teacher-dash', name: 'Teacher Dashboard', path: '/teacher-dash', icon: <LayoutDashboard className="w-4 h-4 mr-2"/> },
-          { id: 'homeroom', name: 'Homeroom', path: '/homeroom', icon: <Users className="w-4 h-4 mr-2"/> },
-          { id: 'StudentMarkEntry', name: 'Mark Entry', path: '/StudentMarkEntry', icon: <ClipboardList className="w-4 h-4 mr-2"/> },
+          {
+            id: "homeroom",
+            name: "Homeroom",
+            path: "/homeroom",
+            icon: <Users className="w-4 h-4 mr-2" />,
+          },
+          {
+            id: "leaveForm",
+            name: "Leave Form",
+            path: "/leave",
+            icon: <BarChart2 className="w-4 h-4 mr-2" />,
+          },
+          {
+            id: "grading",
+            name: "Grading",
+            path: "/grading",
+            icon: <ClipboardList className="w-4 h-4 mr-2" />,
+          },
+          {
+            id: "TimeTable",
+            name: "Time Table",
+            path: "/teacher-dash",
+            icon: <ClipboardList className="w-4 h-4 mr-2" />,
+          },
         ];
-      case 'admin':
+      case "admin":
         return [
-          { id: 'admin', name: 'User Management', path: '/admin', icon: <Users className="w-4 h-4 mr-2"/> },
-          { id: 'accounts', name: 'Manage Accounts', path: '/accounts', icon: <Settings className="w-4 h-4 mr-2"/> },
+          {
+            id: "admin",
+            name: "User Management",
+            path: "/admin",
+            icon: <Shield className="w-4 h-4 mr-2" />,
+          },
         ];
-      case 'student':
+      case "student":
         return [
-          { id: 'student', name: 'My Dashboard', path: '/student', icon: <LayoutDashboard className="w-4 h-4 mr-2"/> },
-          { id: 'analytics', name: 'Performance', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
+          {
+            id: "student",
+            name: "My Dashboard",
+            path: "/student",
+            icon: <LayoutDashboard className="w-4 h-4 mr-2" />,
+          },
+          {
+            id: "analytics",
+            name: "Analytics",
+            path: "/analytics",
+            icon: <BarChart2 className="w-4 h-4 mr-2" />,
+          },
         ];
       default:
-        return []; // ලොග් වෙලා නැත්නම් මුකුත් පෙන්නන්නේ නෑ
+        return [];
     }
   };
 
@@ -47,33 +119,40 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
     <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
       <div className="max-w-[1600px] mx-auto px-6">
         <div className="flex items-center justify-between h-16">
-          
           {/* Brand Logo */}
           <div className="flex items-center gap-8">
-            <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
+            <div
+              className="flex items-center gap-2 cursor-pointer"
+              onClick={() => navigate("/")}
+            >
               <div className="bg-blue-600 p-1.5 rounded-lg">
                 <GraduationCap className="h-6 w-6 text-white" />
               </div>
-              <span className="font-bold text-xl tracking-tight text-gray-900">STEP LMS</span>
+              <span className="font-bold text-xl tracking-tight text-gray-900">
+                LMS Portal
+              </span>
             </div>
 
-            {/* Navigation Links (දැන් පේන්නේ අදාල කෙනාට අදාල ඒවා විතරයි) */}
+            {/* Navigation Links */}
             <div className="hidden md:flex items-center gap-6">
               {navItems.map((item) => {
+                // Check if this tab is active
                 const isActive = location.pathname === item.path;
-                
+
                 return (
                   <button
                     key={item.id}
-                    onClick={() => navigate(item.path)} 
+                    onClick={() => navigate(item.path)} // <--- 5. KEY FIX: Use navigate(), not setView()
                     className={`text-sm font-medium transition-colors relative h-16 flex items-center ${
-                      isActive 
-                        ? 'text-blue-600' 
-                        : 'text-gray-500 hover:text-gray-900'
+                      isActive
+                        ? "text-blue-600"
+                        : "text-gray-500 hover:text-gray-900"
                     }`}
                   >
+                    {/* Optional: Show icon if you want */}
+                    {/* {item.icon} */}
                     {item.name}
-                    
+
                     {/* Active Underline */}
                     {isActive && (
                       <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />
@@ -86,7 +165,7 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
 
           {/* Right Side Icons */}
           <div className="flex items-center gap-4">
-            <button 
+            <button
               onClick={onLogout}
               className="flex items-center gap-2 text-sm text-red-600 hover:bg-red-50 px-2 py-1.5 rounded-lg transition-colors mr-2"
             >
@@ -94,13 +173,10 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
               <span className="hidden lg:inline font-medium">Logout</span>
             </button>
             <Bell className="h-5 w-5 text-gray-400 cursor-pointer hover:text-gray-600" />
-            
-            {/* Profile Badge (Role එක අනුව අකුරු වෙනස් වෙනවා) */}
-            <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-semibold cursor-pointer text-xs uppercase">
-              {currentView ? currentView.substring(0, 2) : 'US'}
+            <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-semibold cursor-pointer text-xs">
+              {currentView ? currentView.substring(0, 2).toUpperCase() : "US"}
             </div>
           </div>
-
         </div>
       </div>
     </nav>

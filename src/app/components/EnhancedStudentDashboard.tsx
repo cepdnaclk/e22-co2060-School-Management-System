@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { API_BASE_URL } from '../../apiConfig';
+import { API_BASE_URL } from "../../apiConfig";
 import { useParams, useNavigate } from 'react-router-dom';
 import { Mail, Phone, TrendingUp, Target, Award, Brain, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
