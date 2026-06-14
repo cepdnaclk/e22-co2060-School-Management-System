@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
-import { Clock, Plus, Trash2, Edit } from 'lucide-react';
+import { Clock, Plus, Trash2, Edit, CheckCircle2, AlertCircle } from 'lucide-react'; // 👉 Added new icons
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Button } from '@/app/components/ui/button';
 import { Badge } from '@/app/components/ui/badge';
-import { API_BASE } from '@/config';
+import { API_SHEDULER } from '@/config';
 
 interface Class {
   id: string;
@@ -13,6 +13,7 @@ interface Class {
   room: string;
   grade: string;
   color: string;
+  periodsPerWeek: number;
 }
 
 interface TimeSlot {
@@ -35,42 +36,57 @@ const timeSlots: TimeSlot[] = [
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
 const availableClasses: Class[] = [
-  { id: 'math-1', subject: 'Mathematics', teacher: 'Mr. Chen', room: 'A101', grade: 'Grade 11', color: '#3b82f6' },
-  { id: 'phys-1', subject: 'Physics', teacher: 'Dr. Smith', room: 'B205', grade: 'Grade 11', color: '#8b5cf6' },
-  { id: 'chem-1', subject: 'Chemistry', teacher: 'Ms. Johnson', room: 'B203', grade: 'Grade 11', color: '#ec4899' },
-  { id: 'eng-1', subject: 'English', teacher: 'Mrs. Davis', room: 'C102', grade: 'Grade 11', color: '#10b981' },
-  { id: 'hist-1', subject: 'History', teacher: 'Mr. Brown', room: 'C105', grade: 'Grade 11', color: '#f59e0b' },
-  { id: 'art-1', subject: 'Art', teacher: 'Ms. Wilson', room: 'D201', grade: 'Grade 11', color: '#06b6d4' },
+  { id: 'math-1', subject: 'Mathematics', teacher: 'Mr. Chen', room: 'A101', grade: 'Grade 11', color: '#3b82f6', periodsPerWeek: 4 },
+  { id: 'phys-1', subject: 'Physics', teacher: 'Dr. Smith', room: 'B205', grade: 'Grade 11', color: '#8b5cf6', periodsPerWeek: 3 },
+  { id: 'chem-1', subject: 'Chemistry', teacher: 'Ms. Johnson', room: 'B203', grade: 'Grade 11', color: '#ec4899', periodsPerWeek: 3 },
+  { id: 'eng-1', subject: 'English', teacher: 'Mrs. Davis', room: 'C102', grade: 'Grade 11', color: '#10b981', periodsPerWeek: 4 },
+  { id: 'hist-1', subject: 'History', teacher: 'Mr. Brown', room: 'C105', grade: 'Grade 11', color: '#f59e0b', periodsPerWeek: 2 },
+  { id: 'art-1', subject: 'Art', teacher: 'Ms. Wilson', room: 'D201', grade: 'Grade 11', color: '#06b6d4', periodsPerWeek: 1 },
 ];
 
 interface ClassCardProps {
   classInfo: Class;
+  remaining: number;
   isDragging?: boolean;
 }
 
-const ClassCard = ({ classInfo, isDragging }: ClassCardProps) => {
+const ClassCard = ({ classInfo, remaining, isDragging }: ClassCardProps) => {
+  const isDraggable = remaining > 0;
+
   const [{ opacity }, drag] = useDrag(
     () => ({
       type: 'class',
       item: classInfo,
+      canDrag: isDraggable,
       collect: (monitor) => ({
         opacity: monitor.isDragging() ? 0.4 : 1,
       }),
     }),
-    []
+    [isDraggable, classInfo]
   );
 
   return (
     <div
-      ref={drag}
-      style={{ opacity, borderLeftColor: classInfo.color }}
-      className="bg-white border-l-4 border border-gray-200 rounded p-2 cursor-move hover:shadow-md transition-shadow text-xs"
+      ref={isDraggable ? (drag as any) : null}
+      style={{ 
+        opacity: isDraggable ? opacity : 0.4,
+        borderLeftColor: isDraggable ? classInfo.color : '#cbd5e1', 
+      }}
+      className={`bg-white border-l-4 border border-gray-200 rounded p-2 transition-shadow text-xs ${
+        isDraggable ? 'cursor-move hover:shadow-md' : 'cursor-not-allowed bg-gray-50'
+      }`}
     >
-      <div className="font-semibold text-gray-900 mb-0.5">{classInfo.subject}</div>
+      <div className="flex justify-between items-start mb-0.5">
+        <div className={`font-semibold ${isDraggable ? 'text-gray-900' : 'text-gray-500'}`}>
+          {classInfo.subject}
+        </div>
+        <Badge variant={remaining > 0 ? "default" : "secondary"} className={`text-[9px] px-1.5 py-0 h-4 ${remaining > 0 ? 'bg-blue-100 text-blue-700 hover:bg-blue-100' : ''}`}>
+          {remaining} left
+        </Badge>
+      </div>
       <div className="text-gray-600 text-[10px]">{classInfo.teacher}</div>
       <div className="flex items-center gap-1 mt-1">
         <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">{classInfo.room}</Badge>
-        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">{classInfo.grade}</Badge>
       </div>
     </div>
   );
@@ -98,7 +114,7 @@ const TimetableSlot = ({ day, time, classInfo, onDrop, onRemove }: TimetableSlot
 
   return (
     <div
-      ref={drop}
+      ref={drop as any}
       className={`min-h-[80px] border border-gray-200 p-2 transition-all ${
         isOver ? 'bg-blue-50 border-blue-400 border-2' : 'bg-white'
       } ${!classInfo ? 'hover:bg-gray-50' : ''}`}
@@ -141,6 +157,29 @@ export function TimetableBuilder() {
     return initial;
   });
 
+  // 👉 NEW: State to hold the temporary success/error notification
+  const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  // 👉 NEW: Helper function to show a notification and clear it after 3 seconds
+  const showNotification = (message: string, type: 'success' | 'error') => {
+    setNotification({ message, type });
+    setTimeout(() => {
+      setNotification(null);
+    }, 3000);
+  };
+
+  const getRemainingPeriods = (classId: string, totalPeriods: number) => {
+    let scheduledCount = 0;
+    Object.values(timetable).forEach((daySchedule) => {
+      Object.values(daySchedule).forEach((scheduledClass) => {
+        if (scheduledClass?.id === classId) {
+          scheduledCount++;
+        }
+      });
+    });
+    return totalPeriods - scheduledCount;
+  };
+
   const handleDrop = (day: string, time: string, classInfo: Class) => {
     setTimetable((prev) => ({
       ...prev,
@@ -161,8 +200,38 @@ export function TimetableBuilder() {
     }));
   };
 
+  const handleAutoGenerate = async () => {
+    try {
+      // Show a temporary "loading" state if you want, but for now we just wait
+      const response = await fetch(`${API_SHEDULER}/generate-schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          classes: availableClasses,
+          days: days,
+          timeSlots: timeSlots.map(slot => slot.time)
+        })
+      });
+
+      const data = await response.json();
+      
+      if (data.status === 'success') {
+        setTimetable(data.timetable);
+        // 👉 NEW: Trigger the success banner instead of silent success
+        showNotification("Schedule auto-generated successfully!", "success");
+      } else {
+        // 👉 NEW: Trigger the error banner instead of alert()
+        showNotification(`Solver failed: ${data.message}`, "error");
+      }
+    } catch (error) {
+      console.error("Error generating schedule:", error);
+      // 👉 NEW: Trigger the error banner instead of alert()
+      showNotification("Failed to connect to the backend server.", "error");
+    }
+  };
+
   return (
-    <Card className="border border-gray-200 shadow-sm">
+    <Card className="border border-gray-200 shadow-sm relative">
       <CardHeader className="border-b border-gray-200 bg-gray-50">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -181,22 +250,51 @@ export function TimetableBuilder() {
               <Edit className="h-4 w-4 mr-2" />
               Template
             </Button>
+            <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleAutoGenerate}>
+              Auto Generate
+            </Button>
             <Button size="sm" className="bg-blue-600 hover:bg-blue-700">
               Save Schedule
             </Button>
           </div>
         </div>
       </CardHeader>
+
       <CardContent className="p-6">
+        {/* 👉 NEW: The Notification Banner rendering logic */}
+        {notification && (
+          <div 
+            className={`mb-6 p-4 rounded-lg flex items-center gap-3 transition-all animate-in fade-in slide-in-from-top-4 ${
+              notification.type === 'success' 
+                ? 'bg-green-50 border border-green-200 text-green-800' 
+                : 'bg-red-50 border border-red-200 text-red-800'
+            }`}
+          >
+            {notification.type === 'success' ? (
+              <CheckCircle2 className="h-5 w-5 text-green-600" />
+            ) : (
+              <AlertCircle className="h-5 w-5 text-red-600" />
+            )}
+            <span className="text-sm font-medium">{notification.message}</span>
+          </div>
+        )}
+
         {/* Available Classes Pool */}
         <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg">
           <div className="text-xs font-semibold text-gray-700 mb-3 uppercase tracking-wide">
             Available Classes - Drag to Schedule
           </div>
           <div className="grid grid-cols-6 gap-3">
-            {availableClasses.map((classInfo) => (
-              <ClassCard key={classInfo.id} classInfo={classInfo} />
-            ))}
+            {availableClasses.map((classInfo) => {
+              const remaining = getRemainingPeriods(classInfo.id, classInfo.periodsPerWeek);
+              return (
+                <ClassCard 
+                  key={classInfo.id} 
+                  classInfo={classInfo} 
+                  remaining={remaining} 
+                />
+              );
+            })}
           </div>
         </div>
 
