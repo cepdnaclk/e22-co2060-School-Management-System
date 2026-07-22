@@ -64,7 +64,7 @@ def generate_schedule(req: GenerateRequest):
                 room_classes = [c.id for c in req.classes if c.room == room]
                 model.AddAtMostOne(assignments[(c_id, d, t)] for c_id in room_classes)
 
-    # 👉 UPDATED Rule E: A SECTION (e.g., 11-A) can only take one class at a time
+    # UPDATED Rule E: A SECTION (e.g., 11-A) can only take one class at a time
     for d in req.days:
         for t in req.timeSlots:
             sections = set([c.section for c in req.classes])
