@@ -1,17 +1,15 @@
-# server.py
-# pip install fastapi uvicorn ortools pydantic
+import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List, Dict, Optional
+from typing import List
 from ortools.sat.python import cp_model
 
 app = FastAPI()
 
-# Allow React frontend to communicate with this API
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Update this to your React app's URL in production
+    allow_origins=["*"], 
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -22,7 +20,7 @@ class ClassInfo(BaseModel):
     subject: str
     teacher: str
     room: str
-    grade: str
+    section: str # 👉 Changed from 'grade' to 'section'
     color: str
     periodsPerWeek: int
 
@@ -35,28 +33,22 @@ class GenerateRequest(BaseModel):
 def generate_schedule(req: GenerateRequest):
     model = cp_model.CpModel()
     
-    # Create Variables
     assignments = {}
     for c in req.classes:
         for d in req.days:
             for t in req.timeSlots:
                 assignments[(c.id, d, t)] = model.NewBoolVar(f'{c.id}_{d}_{t}')
 
-    # --- UPDATED CONSTRAINTS ---
-
-    # Rule A: Schedule the class exactly `periodsPerWeek` times across the whole week
+    # Rule A: Exact periods per week
     for c in req.classes:
-        model.Add(
-            sum(assignments[(c.id, d, t)] for d in req.days for t in req.timeSlots) == c.periodsPerWeek
-        )
+        model.Add(sum(assignments[(c.id, d, t)] for d in req.days for t in req.timeSlots) == c.periodsPerWeek)
 
-    # 👉 NEW Rule B: A class should not happen more than once per day 
-    # (Prevents 4 Math classes from being scheduled back-to-back on Monday)
+    # Rule B: Max 1 period of a specific subject per day (Spreads classes out)
     for c in req.classes:
         for d in req.days:
             model.AddAtMostOne(assignments[(c.id, d, t)] for t in req.timeSlots)
 
-    # Rule C: A teacher can only teach one class at a time
+    # Rule C: A teacher can only teach one class at a time (Cross-section conflict prevention!)
     for d in req.days:
         for t in req.timeSlots:
             teachers = set([c.teacher for c in req.classes])
@@ -71,17 +63,24 @@ def generate_schedule(req: GenerateRequest):
             for room in rooms:
                 room_classes = [c.id for c in req.classes if c.room == room]
                 model.AddAtMostOne(assignments[(c_id, d, t)] for c_id in room_classes)
-    # Rule E: The timetable grid can only hold ONE class per time slot.
+
+    # UPDATED Rule E: A SECTION (e.g., 11-A) can only take one class at a time
     for d in req.days:
         for t in req.timeSlots:
-            model.AddAtMostOne(assignments[(c.id, d, t)] for c in req.classes)
+            sections = set([c.section for c in req.classes])
+            for s in sections:
+                section_classes = [c.id for c in req.classes if c.section == s]
+                model.AddAtMostOne(assignments[(c_id, d, t)] for c_id in section_classes)
 
-    # 3. Solve
     solver = cp_model.CpSolver()
     status = solver.Solve(model)
 
-    # 4. Format Output to match your React state
-    timetable = {day: {time: None for time in req.timeSlots} for day in req.days}
+    # Output: Structure by { Section -> Day -> Time }
+    timetable = {}
+    unique_sections = set([c.section for c in req.classes])
+    
+    for s in unique_sections:
+        timetable[s] = {day: {time: None for time in req.timeSlots} for day in req.days}
     
     if status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
         class_lookup = {c.id: c for c in req.classes}
@@ -89,10 +88,13 @@ def generate_schedule(req: GenerateRequest):
             for d in req.days:
                 for t in req.timeSlots:
                     if solver.Value(assignments[(c.id, d, t)]):
-                        timetable[d][t] = class_lookup[c.id].dict()
+                        timetable[c.section][d][t] = dict(class_lookup[c.id])
                         
         return {"status": "success", "timetable": timetable}
     else:
         return {"status": "failed", "message": "Could not find a valid schedule with these constraints."}
 
-# Run with: uvicorn server:app --reload
+if __name__ == "__main__":
+    uvicorn.run("server:app", host="0.0.0.0", port=8000, reload=True)
+    
+# run command: uvicorn server:app --reload

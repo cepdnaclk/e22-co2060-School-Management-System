@@ -76,7 +76,7 @@ export function LoginPage({ onLogin }) {
               <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg">
                 <GraduationCap className="h-10 w-10 text-white" />
               </div>
-              <h1 className="text-3xl font-bold text-gray-900">School LMS</h1>
+              <h1 className="text-3xl font-bold text-gray-900">STEP</h1>
               <p className="text-sm text-gray-500 mt-2">Welcome back! Please login to continue.</p>
             </div>
 

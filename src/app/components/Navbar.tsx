@@ -44,12 +44,12 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
             path: "/principal",
             icon: <Shield className="w-4 h-4 mr-2" />,
           },
-          {
-            id: "analytics",
-            name: "Analytics",
-            path: "/analytics",
-            icon: <BarChart2 className="w-4 h-4 mr-2" />,
-          },
+          // {
+          //   id: "analytics",
+          //   name: "Analytics",
+          //   path: "/analytics",
+          //   icon: <BarChart2 className="w-4 h-4 mr-2" />,
+          // },
           {
             id: "TimeTable",
             name: "Time Table",
@@ -129,7 +129,7 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
                 <GraduationCap className="h-6 w-6 text-white" />
               </div>
               <span className="font-bold text-xl tracking-tight text-gray-900">
-                LMS Portal
+                STEP
               </span>
             </div>
 
