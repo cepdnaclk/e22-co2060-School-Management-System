@@ -1,4 +1,4 @@
-# School LMS 🏫
+# School Management System 🏫
 **Modernizing School Administration through Predictive Analytics and Dynamic Scheduling.**
 
 AcademicFlow is an academic-first management system designed to eliminate fragmented data silos. By moving beyond simple digitization, the platform introduces real-time timetable automation and predictive performance monitoring to foster proactive educational intervention.

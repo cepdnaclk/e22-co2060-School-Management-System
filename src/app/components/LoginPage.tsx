@@ -41,15 +41,16 @@ export function LoginPage({ onLogin }) {
             localStorage.setItem('userName', data.name);
 
             // 3. Navigate based on Role
+
             if (data.role === 'principal') {
                 onLogin('principal'); 
             } else if (data.role === 'teacher') {
-                onLogin('teacherDash'); 
-            }
-            else if (data.role === 'admin') {
+                onLogin('teacherDash'); // 'teacherDash' වෙනුවට කෙලින්ම 'teacher' යවනවා
+            } else if (data.role === 'admin') {
                 onLogin('admin'); 
-            }
-            else {
+            } else if (data.role === 'student') {
+                onLogin('student'); // Student කෙනෙක් ආවොත් එයාටත් යන්න දෙනවා
+            } else {
                 setError("Unknown user role detected.");
             }
         } else {
@@ -75,7 +76,7 @@ export function LoginPage({ onLogin }) {
               <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg">
                 <GraduationCap className="h-10 w-10 text-white" />
               </div>
-              <h1 className="text-3xl font-bold text-gray-900">School LMS</h1>
+              <h1 className="text-3xl font-bold text-gray-900">STEP</h1>
               <p className="text-sm text-gray-500 mt-2">Welcome back! Please login to continue.</p>
             </div>
 
