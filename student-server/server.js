@@ -745,16 +745,6 @@ app.get("/api/timetable/:teacherId", (req, res) => {
   });
 });
 
-app.use(cors({
-    origin: [
-        "https://step-lms.netlify.app/", // Replace with your actual Netlify URL
-         "http://localhost:3000",              // Keep this for local testing
-         "http://localhost:5173"               // For Vite testing
-    ],
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true
-}));
-
 const PORT = process.env.PORT || 8081;
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server is running on port ${PORT}`);

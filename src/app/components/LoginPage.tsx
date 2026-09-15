@@ -48,7 +48,7 @@ export function LoginPage({ onLogin }) {
             }
             else if (data.role === 'admin') {
                 onLogin('admin'); 
-            } 
+            }
             else {
                 setError("Unknown user role detected.");
             }
