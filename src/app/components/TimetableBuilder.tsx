@@ -1,10 +1,42 @@
-import { useState, useMemo } from 'react';
-import { useDrag, useDrop } from 'react-dnd';
-import { Clock, Plus, Trash2, Edit, CheckCircle2, AlertCircle, Users, Search, Save, AlertTriangle } from 'lucide-react'; // 👉 Added AlertTriangle
-import { Card, CardContent, CardHeader, CardTitle } from '@/app/components/ui/card';
-import { Button } from '@/app/components/ui/button';
-import { Badge } from '@/app/components/ui/badge';
-import { API_BASE } from '@/config';
+import { useState, useMemo, useEffect } from "react";
+import { useDrag, useDrop } from "react-dnd";
+import {
+  Clock,
+  Plus,
+  Trash2,
+  Edit,
+  CheckCircle2,
+  AlertCircle,
+  Users,
+  Search,
+  Save,
+  AlertTriangle,
+} from "lucide-react"; // 👉 Added AlertTriangle
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/app/components/ui/card";
+import { Button } from "@/app/components/ui/button";
+import { Badge } from "@/app/components/ui/badge";
+import { API_BASE } from "@/config";
+import { API_BASE_URL } from "../../apiConfig"; // ADD THIS for the Node database
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/app/components/ui/dialog";
+import { Input } from "@/app/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/app/components/ui/select";
 
 interface Class {
   id: string;
@@ -12,7 +44,7 @@ interface Class {
   teacher: string;
   room: string;
   grade: string;
-  section: string; 
+  section: string;
   color: string;
   periodsPerWeek: number;
 }
@@ -34,123 +66,144 @@ const timeSlots: TimeSlot[] = [
   { time: "12:50", label: "12:50 - 13:30 PM" },
 ];
 
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-// Curriculums
-const CURRICULUMS: Record<string, Omit<Class, 'id' | 'section' | 'grade'>[]> = {
-  "Grade 11": [
-    { subject: 'Mathematics', teacher: 'Mr. Chen', room: 'A101', color: '#3b82f6', periodsPerWeek: 4 },
-    { subject: 'Physics', teacher: 'Dr. Smith', room: 'B205', color: '#8b5cf6', periodsPerWeek: 3 },
-    { subject: 'Chemistry', teacher: 'Ms. Johnson', room: 'B203', color: '#ec4899', periodsPerWeek: 3 },
-    { subject: 'English', teacher: 'Mrs. Davis', room: 'C102', color: '#10b981', periodsPerWeek: 4 },
-  ],
-  "Grade 12": [
-    { subject: 'Adv. Math', teacher: 'Mr. Chen', room: 'A102', color: '#1d4ed8', periodsPerWeek: 4 },
-    { subject: 'Adv. Physics', teacher: 'Dr. Smith', room: 'B206', color: '#6d28d9', periodsPerWeek: 4 },
-    { subject: 'Literature', teacher: 'Mrs. Davis', room: 'C103', color: '#047857', periodsPerWeek: 4 },
-  ]
-};
-
-const SECTIONS = [
-  { id: '11-A', grade: 'Grade 11' },
-  { id: '11-B', grade: 'Grade 11' },
-  { id: '12-A', grade: 'Grade 12' }
-];
-
-const availableClasses: Class[] = SECTIONS.flatMap(section => 
-  CURRICULUMS[section.grade].map(course => ({
-    id: `${course.subject.toLowerCase().replace(/\s+/g, '-')}-${section.id.toLowerCase()}`,
-    subject: course.subject,
-    teacher: course.teacher,
-    room: course.room,
-    section: section.id,
-    grade: section.grade,
-    color: course.color,
-    periodsPerWeek: course.periodsPerWeek
-  }))
-);
-
-const UNIQUE_SECTIONS = SECTIONS.map(s => s.id);
+const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
 // ---------------- COMPONENTS ----------------
 
-const ClassCard = ({ classInfo, remaining }: { classInfo: Class; remaining: number }) => {
+const ClassCard = ({
+  classInfo,
+  remaining,
+}: {
+  classInfo: Class;
+  remaining: number;
+}) => {
   const isDraggable = remaining > 0;
   const [{ opacity }, drag] = useDrag(
     () => ({
-      type: 'class',
+      type: "class",
       item: classInfo,
       canDrag: isDraggable,
       collect: (monitor) => ({ opacity: monitor.isDragging() ? 0.4 : 1 }),
     }),
-    [isDraggable, classInfo]
+    [isDraggable, classInfo],
   );
 
   return (
     <div
       ref={isDraggable ? (drag as any) : null}
-      style={{ opacity: isDraggable ? opacity : 0.4, borderLeftColor: isDraggable ? classInfo.color : '#cbd5e1' }}
-      className={`bg-white border-l-4 border border-gray-200 rounded p-2 transition-shadow text-xs ${isDraggable ? 'cursor-move hover:shadow-md' : 'cursor-not-allowed bg-gray-50'}`}
+      style={{
+        opacity: isDraggable ? opacity : 0.4,
+        borderLeftColor: isDraggable ? classInfo.color : "#cbd5e1",
+      }}
+      className={`bg-white border-l-4 border border-gray-200 rounded p-2 transition-shadow text-xs ${isDraggable ? "cursor-move hover:shadow-md" : "cursor-not-allowed bg-gray-50"}`}
     >
       <div className="flex justify-between items-start mb-0.5">
-        <div className={`font-semibold truncate ${isDraggable ? 'text-gray-900' : 'text-gray-500'}`} title={classInfo.subject}>
+        <div
+          className={`font-semibold truncate ${isDraggable ? "text-gray-900" : "text-gray-500"}`}
+          title={classInfo.subject}
+        >
           {classInfo.subject}
         </div>
-        <Badge variant={remaining > 0 ? "default" : "secondary"} className={`text-[9px] px-1.5 py-0 h-4 flex-shrink-0 ml-1 ${remaining > 0 ? 'bg-blue-100 text-blue-700' : ''}`}>
+        <Badge
+          variant={remaining > 0 ? "default" : "secondary"}
+          className={`text-[9px] px-1.5 py-0 h-4 flex-shrink-0 ml-1 ${remaining > 0 ? "bg-blue-100 text-blue-700" : ""}`}
+        >
           {remaining} left
         </Badge>
       </div>
-      <div className="text-gray-600 text-[10px] truncate" title={classInfo.teacher}>{classInfo.teacher}</div>
+      <div
+        className="text-gray-600 text-[10px] truncate"
+        title={classInfo.teacher}
+      >
+        {classInfo.teacher}
+      </div>
       <div className="flex items-center gap-1 mt-1">
-        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">{classInfo.room}</Badge>
-        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">{classInfo.section}</Badge>
+        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
+          {classInfo.room}
+        </Badge>
+        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
+          {classInfo.section}
+        </Badge>
       </div>
     </div>
   );
 };
 
-const DraggableScheduledClass = ({ classInfo, day, time, onRemove }: { classInfo: Class, day: string, time: string, onRemove: () => void }) => {
-  const [{ isDragging }, drag] = useDrag(() => ({
-    type: 'class',
-    item: { ...classInfo, sourceDay: day, sourceTime: time },
-    collect: (monitor) => ({ isDragging: monitor.isDragging() }),
-  }), [classInfo, day, time]);
+const DraggableScheduledClass = ({
+  classInfo,
+  day,
+  time,
+  onRemove,
+}: {
+  classInfo: Class;
+  day: string;
+  time: string;
+  onRemove: () => void;
+}) => {
+  const [{ isDragging }, drag] = useDrag(
+    () => ({
+      type: "class",
+      item: { ...classInfo, sourceDay: day, sourceTime: time },
+      collect: (monitor) => ({ isDragging: monitor.isDragging() }),
+    }),
+    [classInfo, day, time],
+  );
 
   return (
     <div
       ref={drag as any}
-      style={{ borderLeftColor: classInfo.color, opacity: isDragging ? 0.3 : 1 }}
+      style={{
+        borderLeftColor: classInfo.color,
+        opacity: isDragging ? 0.3 : 1,
+      }}
       className="bg-gradient-to-r from-gray-50 to-white border-l-4 border border-gray-200 rounded p-2 h-full relative group cursor-move hover:shadow-sm"
     >
       <button
-        onClick={(e) => { e.stopPropagation(); onRemove(); }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove();
+        }}
         className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity bg-white rounded-full p-0.5 shadow-sm"
       >
         <Trash2 className="h-3 w-3 text-red-500 hover:text-red-700" />
       </button>
-      <div className="text-xs font-semibold text-gray-900 mb-0.5 truncate">{classInfo.subject}</div>
-      <div className="text-[10px] text-gray-600 truncate">{classInfo.teacher}</div>
+      <div className="text-xs font-semibold text-gray-900 mb-0.5 truncate">
+        {classInfo.subject}
+      </div>
+      <div className="text-[10px] text-gray-600 truncate">
+        {classInfo.teacher}
+      </div>
       <div className="flex items-center gap-1 mt-1">
-        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">{classInfo.room}</Badge>
+        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4">
+          {classInfo.room}
+        </Badge>
       </div>
     </div>
   );
 };
 
 const TimetableSlot = ({ day, time, classInfo, onDrop, onRemove }: any) => {
-  const [{ isOver }, drop] = useDrop(() => ({
-    accept: 'class',
-    drop: (item: any) => onDrop(day, time, item),
-    collect: (monitor) => ({ isOver: monitor.isOver() }),
-  }), [day, time]);
+  const [{ isOver }, drop] = useDrop(
+    () => ({
+      accept: "class",
+      drop: (item: any) => onDrop(day, time, item),
+      collect: (monitor) => ({ isOver: monitor.isOver() }),
+    }),
+    [day, time],
+  );
 
   return (
     <div
       ref={drop as any}
-      className={`min-h-[80px] border border-gray-200 p-2 transition-all ${isOver ? 'bg-blue-50 border-blue-400 border-2' : 'bg-white'} ${!classInfo ? 'hover:bg-gray-50' : ''}`}
+      className={`min-h-[80px] border border-gray-200 p-2 transition-all ${isOver ? "bg-blue-50 border-blue-400 border-2" : "bg-white"} ${!classInfo ? "hover:bg-gray-50" : ""}`}
     >
       {classInfo ? (
-        <DraggableScheduledClass classInfo={classInfo} day={day} time={time} onRemove={() => onRemove(day, time)} />
+        <DraggableScheduledClass
+          classInfo={classInfo}
+          day={day}
+          time={time}
+          onRemove={() => onRemove(day, time)}
+        />
       ) : (
         <div className="flex items-center justify-center h-full text-gray-300">
           <Plus className="h-4 w-4" />
@@ -163,20 +216,37 @@ const TimetableSlot = ({ day, time, classInfo, onDrop, onRemove }: any) => {
 // ---------------- MAIN COMPONENT ----------------
 
 export function TimetableBuilder() {
-  const [selectedSection, setSelectedSection] = useState<string>(UNIQUE_SECTIONS[0]);
-  const [subjectSearchQuery, setSubjectSearchQuery] = useState<string>(''); 
-  const [sectionSearchQuery, setSectionSearchQuery] = useState<string>('');
+  // 1. DYNAMIC STATES
+  const [availableSections, setAvailableSections] = useState<string[]>([]);
+  const [facultyList, setFacultyList] = useState<any[]>([]);
+  const [selectedSection, setSelectedSection] = useState<string>("");
+  const [availableClasses, setAvailableClasses] = useState<Class[]>([]);
 
-  // 👉 NEW: State to control the visibility of the custom warning modal
+  const [subjectSearchQuery, setSubjectSearchQuery] = useState<string>("");
+  const [sectionSearchQuery, setSectionSearchQuery] = useState<string>("");
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
 
-  const [timetable, setTimetable] = useState<Record<string, Record<string, Record<string, Class | null>>>>(() => {
+  // 2. "ADD NEW CARD" STATES
+  const [isAddSubjectOpen, setIsAddSubjectOpen] = useState(false);
+  const [newSubject, setNewSubject] = useState({
+    subject_name: "",
+    grade_category: "10-11",
+    periods_per_week: 4,
+    teacher_name: "",
+    room_number: "",
+    color: "#3b82f6",
+  });
+
+  // 3. TIMETABLE INITIALIZATION
+  const [timetable, setTimetable] = useState<
+    Record<string, Record<string, Record<string, Class | null>>>
+  >(() => {
     const initial: any = {};
-    UNIQUE_SECTIONS.forEach(section => {
+    availableSections.forEach((section) => {
       initial[section] = {};
-      days.forEach(day => {
+      days.forEach((day) => {
         initial[section][day] = {};
-        timeSlots.forEach(slot => {
+        timeSlots.forEach((slot) => {
           initial[section][day][slot.time] = null;
         });
       });
@@ -184,14 +254,135 @@ export function TimetableBuilder() {
     return initial;
   });
 
-  const [notification, setNotification] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [notification, setNotification] = useState<{
+    message: string;
+    type: "success" | "error";
+  } | null>(null);
 
-  const showNotification = (message: string, type: 'success' | 'error') => {
+  const showNotification = (message: string, type: "success" | "error") => {
     setNotification({ message, type });
     setTimeout(() => setNotification(null), 3000);
   };
 
-  const getRemainingPeriods = (classId: string, totalPeriods: number, targetSection: string) => {
+  // 4. FETCH LOGIC
+  const getGradeCategory = (sectionName: string) => {
+    if (
+      sectionName.includes("6") ||
+      sectionName.includes("7") ||
+      sectionName.includes("8") ||
+      sectionName.includes("9")
+    )
+      return "6-9";
+    if (sectionName.includes("10") || sectionName.includes("11"))
+      return "10-11";
+    return "12";
+  };
+
+  // FETCH SECTIONS & FACULTY FROM DATABASE ON LOAD
+  useEffect(() => {
+    const fetchInitialData = async () => {
+      try {
+        // 1. Fetch Sections
+        const resSections = await fetch(
+          `${API_BASE_URL}/classes/with-students`,
+        );
+        const dataSections = await resSections.json();
+
+        if (Array.isArray(dataSections)) {
+          let sections = dataSections.map((c: any) =>
+            c.class_name.replace("Grade ", "").trim(),
+          );
+          sections = sections.filter(
+            (name: string) =>
+              !name.startsWith("5") &&
+              !name.startsWith("12") &&
+              name.includes("-"),
+          );
+          const uniqueSections = Array.from(new Set(sections)).sort();
+          setAvailableSections(uniqueSections);
+          if (uniqueSections.length > 0) {
+            setSelectedSection(uniqueSections[0]);
+          }
+        }
+
+        // 2. Fetch Faculty List
+        const resFaculty = await fetch(`${API_BASE_URL}/faculty`);
+        const dataFaculty = await resFaculty.json();
+        setFacultyList(dataFaculty);
+      } catch (err) {
+        console.error("Failed to fetch initial data:", err);
+      }
+    };
+
+    fetchInitialData();
+  }, []);
+
+  const fetchSubjects = async () => {
+    const category = getGradeCategory(selectedSection);
+    try {
+      // CHANGE API_BASE to API_BASE_URL here
+      const res = await fetch(
+        `${API_BASE_URL}/curriculum-subjects?category=${category}`,
+      );
+      const data = await res.json();
+
+      // Safety check to prevent white screens!
+      if (Array.isArray(data)) {
+        const formattedClasses = data.map((course: any) => ({
+          id: `${course.subject_name.toLowerCase().replace(/\s+/g, "-")}-${selectedSection.toLowerCase()}`,
+          subject: course.subject_name,
+          teacher: course.teacher_name,
+          room: course.room_number,
+          section: selectedSection,
+          grade: category,
+          color: course.color,
+          periodsPerWeek: course.periods_per_week,
+        }));
+        setAvailableClasses(formattedClasses);
+      } else {
+        setAvailableClasses([]); // Fallback if DB is empty
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Re-fetch whenever the Principal switches the class tab (e.g., from 11-A to 9-C)
+  useEffect(() => {
+    if (selectedSection) {
+      fetchSubjects();
+    }
+  }, [selectedSection]);
+
+  const handleAddSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      // CHANGE API_BASE to API_BASE_URL here
+      await fetch(`${API_BASE_URL}/curriculum-subjects`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newSubject),
+      });
+      setIsAddSubjectOpen(false);
+      setNewSubject({
+        subject_name: "",
+        grade_category: "10-11",
+        periods_per_week: 4,
+        teacher_name: "",
+        room_number: "",
+        color: "#3b82f6",
+      });
+      fetchSubjects();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const getRemainingPeriods = (
+    classId: string,
+    totalPeriods: number,
+    targetSection: string,
+  ) => {
     let scheduledCount = 0;
     const sectionTimetable = timetable[targetSection] || {};
     Object.values(sectionTimetable).forEach((daySchedule: any) => {
@@ -205,16 +396,13 @@ export function TimetableBuilder() {
   const handleDrop = (targetDay: string, targetTime: string, item: any) => {
     setTimetable((prev) => {
       const next = JSON.parse(JSON.stringify(prev));
-      const section = item.section; 
-
+      const section = item.section;
       if (item.sourceDay && item.sourceTime) {
         next[section][item.sourceDay][item.sourceTime] = null;
       }
-
       const classData = { ...item };
       delete classData.sourceDay;
       delete classData.sourceTime;
-
       next[section][targetDay][targetTime] = classData;
       return next;
     });
@@ -228,27 +416,27 @@ export function TimetableBuilder() {
     });
   };
 
-  // 👉 UPDATED: This function is triggered when they click "Proceed" inside the custom modal
   const executeAutoGenerate = async () => {
-    setShowConfirmModal(false); // Close the modal immediately
-
+    setShowConfirmModal(false);
     try {
       showNotification("Crunching constraints...", "success");
       const response = await fetch(`${API_BASE}/generate-schedule`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          classes: availableClasses, 
+          classes: availableClasses, // Now passes dynamic classes to the Python solver!
           days: days,
-          timeSlots: timeSlots.map(slot => slot.time)
-        })
+          timeSlots: timeSlots.map((slot) => slot.time),
+        }),
       });
 
       const data = await response.json();
-      
-      if (data.status === 'success') {
+      if (data.status === "success") {
         setTimetable(data.timetable);
-        showNotification("Master schedule generated for all sections!", "success");
+        showNotification(
+          "Master schedule generated for all sections!",
+          "success",
+        );
       } else {
         showNotification(`Solver failed: ${data.message}`, "error");
       }
@@ -262,25 +450,27 @@ export function TimetableBuilder() {
     showNotification("Schedule successfully saved to database!", "success");
   };
 
+  // 5. UPDATE MEMOS TO USE DYNAMIC STATE
   const visibleClasses = useMemo(() => {
-    let filtered = availableClasses.filter(c => c.section === selectedSection);
-    
-    if (subjectSearchQuery.trim() !== '') {
+    let filtered = availableClasses; // <-- Changed to use state
+    if (subjectSearchQuery.trim() !== "") {
       const query = subjectSearchQuery.toLowerCase();
-      filtered = filtered.filter(c => 
-        c.subject.toLowerCase().includes(query) ||
-        c.teacher.toLowerCase().includes(query) ||
-        c.room.toLowerCase().includes(query)
+      filtered = filtered.filter(
+        (c) =>
+          c.subject.toLowerCase().includes(query) ||
+          c.teacher.toLowerCase().includes(query) ||
+          c.room.toLowerCase().includes(query),
       );
     }
-    
     return filtered;
-  }, [selectedSection, subjectSearchQuery]);
+  }, [availableClasses, subjectSearchQuery]); // <-- Updated dependency
 
   const visibleSections = useMemo(() => {
-    if (sectionSearchQuery.trim() === '') return UNIQUE_SECTIONS;
-    return UNIQUE_SECTIONS.filter(sec => sec.toLowerCase().includes(sectionSearchQuery.toLowerCase()));
-  }, [sectionSearchQuery]);
+    if (sectionSearchQuery.trim() === "") return availableSections; // <-- Changed to use state
+    return availableSections.filter((sec) =>
+      sec.toLowerCase().includes(sectionSearchQuery.toLowerCase()),
+    );
+  }, [sectionSearchQuery, availableSections]); // <-- Updated dependency
 
   return (
     <>
@@ -292,19 +482,30 @@ export function TimetableBuilder() {
               <div className="bg-amber-100 p-2 rounded-full">
                 <AlertTriangle className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900">Overwrite Schedule?</h3>
+              <h3 className="text-lg font-semibold text-gray-900">
+                Overwrite Schedule?
+              </h3>
             </div>
             <p className="text-sm text-gray-600 mb-6">
-              Auto-generating a new schedule will completely overwrite all current classes on the grid across <strong>all sections</strong>. Any manual changes you have made will be lost. 
-              <br /><br />
+              Auto-generating a new schedule will completely overwrite all
+              current classes on the grid across <strong>all sections</strong>.
+              Any manual changes you have made will be lost.
+              <br />
+              <br />
               Do you want to proceed?
             </p>
             <div className="flex justify-end gap-3">
-              <Button variant="outline" onClick={() => setShowConfirmModal(false)}>
+              <Button
+                variant="outline"
+                onClick={() => setShowConfirmModal(false)}
+              >
                 Cancel
               </Button>
               {/* This triggers the actual solver logic */}
-              <Button className="bg-amber-600 hover:bg-amber-700 text-white" onClick={executeAutoGenerate}>
+              <Button
+                className="bg-amber-600 hover:bg-amber-700 text-white"
+                onClick={executeAutoGenerate}
+              >
                 Yes, Generate Schedule
               </Button>
             </div>
@@ -320,7 +521,9 @@ export function TimetableBuilder() {
                 <Clock className="h-5 w-5 text-white" />
               </div>
               <div>
-                <CardTitle className="text-lg">Master Timetable Builder</CardTitle>
+                <CardTitle className="text-lg">
+                  Master Timetable Builder
+                </CardTitle>
                 <p className="text-xs text-gray-500 mt-0.5">
                   Generate and edit schedules across all classes and sections
                 </p>
@@ -328,10 +531,18 @@ export function TimetableBuilder() {
             </div>
             <div className="flex gap-2">
               {/* 👉 UPDATED: Clicking this now opens the modal instead of running the solver */}
-              <Button size="sm" variant="outline" onClick={() => setShowConfirmModal(true)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowConfirmModal(true)}
+              >
                 Auto-Generate Full School
               </Button>
-              <Button size="sm" className="bg-blue-600 hover:bg-blue-700" onClick={handleSaveSchedule}>
+              <Button
+                size="sm"
+                className="bg-blue-600 hover:bg-blue-700"
+                onClick={handleSaveSchedule}
+              >
                 <Save className="h-4 w-4 mr-2" />
                 Save Schedule
               </Button>
@@ -341,9 +552,17 @@ export function TimetableBuilder() {
 
         <CardContent className="p-6">
           {notification && (
-            <div className={`mb-6 p-4 rounded-lg flex items-center gap-3 transition-all animate-in fade-in slide-in-from-top-4 ${notification.type === 'success' ? 'bg-green-50 border border-green-200 text-green-800' : 'bg-red-50 border border-red-200 text-red-800'}`}>
-              {notification.type === 'success' ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <AlertCircle className="h-5 w-5 text-red-600" />}
-              <span className="text-sm font-medium">{notification.message}</span>
+            <div
+              className={`mb-6 p-4 rounded-lg flex items-center gap-3 transition-all animate-in fade-in slide-in-from-top-4 ${notification.type === "success" ? "bg-green-50 border border-green-200 text-green-800" : "bg-red-50 border border-red-200 text-red-800"}`}
+            >
+              {notification.type === "success" ? (
+                <CheckCircle2 className="h-5 w-5 text-green-600" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-red-600" />
+              )}
+              <span className="text-sm font-medium">
+                {notification.message}
+              </span>
             </div>
           )}
 
@@ -351,13 +570,15 @@ export function TimetableBuilder() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 border-b border-gray-200 pb-4">
             <div className="flex flex-wrap gap-2 flex-1">
               {visibleSections.length > 0 ? (
-                visibleSections.map(section => (
-                  <Button 
-                    key={section} 
-                    variant={selectedSection === section ? "default" : "outline"}
+                visibleSections.map((section) => (
+                  <Button
+                    key={section}
+                    variant={
+                      selectedSection === section ? "default" : "outline"
+                    }
                     onClick={() => {
                       setSelectedSection(section);
-                      setSubjectSearchQuery('');
+                      setSubjectSearchQuery("");
                     }}
                     className="min-w-[100px]"
                   >
@@ -366,10 +587,12 @@ export function TimetableBuilder() {
                   </Button>
                 ))
               ) : (
-                <span className="text-sm text-gray-500 py-2">No sections found.</span>
+                <span className="text-sm text-gray-500 py-2">
+                  No sections found.
+                </span>
               )}
             </div>
-            
+
             {/* Section Search Input */}
             <div className="relative">
               <Search className="absolute left-2.5 top-2 h-4 w-4 text-gray-400" />
@@ -385,11 +608,156 @@ export function TimetableBuilder() {
 
           {/* Available Classes Pool */}
           <div className="mb-6 p-4 bg-gray-50 border border-gray-200 rounded-lg">
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
+            <div className="flex flex-col lg:flex-row justify-between lg:items-center gap-4 mb-4">
+              <div className="text-xs font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-4">
                 {selectedSection} Classes - Drag to Schedule
+                {/* THE NEW "ADD CARD" BUTTON AND MODAL */}
+                <Dialog
+                  open={isAddSubjectOpen}
+                  onOpenChange={setIsAddSubjectOpen}
+                >
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-dashed border-2 border-blue-300 text-blue-600 hover:bg-blue-50 h-7 text-xs"
+                    >
+                      <Plus className="h-3 w-3 mr-1" /> Add New Card
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Add Curriculum Subject</DialogTitle>
+                    </DialogHeader>
+                    <form
+                      onSubmit={handleAddSubject}
+                      className="space-y-4 pt-4"
+                    >
+                      <div className="space-y-2">
+                        <label className="text-sm font-medium">
+                          Subject Name
+                        </label>
+                        <Input
+                          placeholder="e.g. Computer Science"
+                          value={newSubject.subject_name}
+                          onChange={(e) =>
+                            setNewSubject({
+                              ...newSubject,
+                              subject_name: e.target.value,
+                            })
+                          }
+                          required
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">
+                            Periods/Week
+                          </label>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="10"
+                            value={newSubject.periods_per_week}
+                            onChange={(e) =>
+                              setNewSubject({
+                                ...newSubject,
+                                periods_per_week: parseInt(e.target.value),
+                              })
+                            }
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">
+                            Grade Category
+                          </label>
+                          <Select
+                            value={newSubject.grade_category}
+                            onValueChange={(val) =>
+                              setNewSubject({
+                                ...newSubject,
+                                grade_category: val,
+                              })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select Category" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="6-9">Grades 6-9</SelectItem>
+                              <SelectItem value="10-11">
+                                Grades 10-11
+                              </SelectItem>
+                              <SelectItem value="12">Grade 12</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        {/* --- NEW FACULTY DROPDOWN --- */}
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">
+                            Teacher Name
+                          </label>
+                          <Select
+                            value={newSubject.teacher_name}
+                            onValueChange={(val) =>
+                              setNewSubject({
+                                ...newSubject,
+                                teacher_name: val,
+                              })
+                            }
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select Teacher" />
+                            </SelectTrigger>
+                            <SelectContent className="max-h-[200px]">
+                              {facultyList.length > 0 ? (
+                                facultyList.map((teacher: any) => (
+                                  <SelectItem
+                                    key={teacher.id}
+                                    value={teacher.name}
+                                  >
+                                    {teacher.name} ({teacher.subject_specialty})
+                                  </SelectItem>
+                                ))
+                              ) : (
+                                <SelectItem value="unassigned" disabled>
+                                  No teachers found
+                                </SelectItem>
+                              )}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">
+                            Default Room
+                          </label>
+                          <Input
+                            placeholder="e.g. Lab-1"
+                            value={newSubject.room_number}
+                            onChange={(e) =>
+                              setNewSubject({
+                                ...newSubject,
+                                room_number: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <Button type="submit" className="w-full bg-blue-600">
+                        Create Subject Card
+                      </Button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
               </div>
-              
+
               {/* Subject Search Input */}
               <div className="relative">
                 <Search className="absolute left-2.5 top-2 h-4 w-4 text-gray-400" />
@@ -402,12 +770,22 @@ export function TimetableBuilder() {
                 />
               </div>
             </div>
-            
+
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 min-h-[70px]">
               {visibleClasses.length > 0 ? (
                 visibleClasses.map((classInfo) => {
-                  const remaining = getRemainingPeriods(classInfo.id, classInfo.periodsPerWeek, selectedSection);
-                  return <ClassCard key={classInfo.id} classInfo={classInfo} remaining={remaining} />;
+                  const remaining = getRemainingPeriods(
+                    classInfo.id,
+                    classInfo.periodsPerWeek,
+                    selectedSection,
+                  );
+                  return (
+                    <ClassCard
+                      key={classInfo.id}
+                      classInfo={classInfo}
+                      remaining={remaining}
+                    />
+                  );
                 })
               ) : (
                 <div className="col-span-full flex items-center justify-center text-sm text-gray-500 py-4">
@@ -421,9 +799,16 @@ export function TimetableBuilder() {
           <div className="overflow-x-auto">
             <div className="min-w-[1000px]">
               <div className="grid grid-cols-[120px_repeat(5,1fr)] gap-px bg-gray-200 border border-gray-200">
-                <div className="bg-gray-100 p-3 font-semibold text-xs text-gray-700">Time</div>
+                <div className="bg-gray-100 p-3 font-semibold text-xs text-gray-700">
+                  Time
+                </div>
                 {days.map((day) => (
-                  <div key={day} className="bg-gray-100 p-3 font-semibold text-xs text-gray-700 text-center">{day}</div>
+                  <div
+                    key={day}
+                    className="bg-gray-100 p-3 font-semibold text-xs text-gray-700 text-center"
+                  >
+                    {day}
+                  </div>
                 ))}
               </div>
 
@@ -432,14 +817,18 @@ export function TimetableBuilder() {
                   <div key={`row-${slot.time}`} className="contents">
                     <div className="bg-gray-50 p-3 text-xs text-gray-600">
                       <div className="font-semibold">{slot.time}</div>
-                      <div className="text-[10px] text-gray-500">{slot.label.split(' - ')[1]}</div>
+                      <div className="text-[10px] text-gray-500">
+                        {slot.label.split(" - ")[1]}
+                      </div>
                     </div>
                     {days.map((day) => (
                       <TimetableSlot
                         key={`${day}-${slot.time}`}
                         day={day}
                         time={slot.time}
-                        classInfo={timetable[selectedSection]?.[day]?.[slot.time] || null}
+                        classInfo={
+                          timetable[selectedSection]?.[day]?.[slot.time] || null
+                        }
                         onDrop={handleDrop}
                         onRemove={handleRemove}
                       />

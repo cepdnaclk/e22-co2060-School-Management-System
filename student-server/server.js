@@ -840,6 +840,38 @@ app.get("/api/timetable/:teacherId", (req, res) => {
     return res.json(results);
   });
 });
+// --- CURRICULUM SUBJECT ENDPOINTS ---
+
+// GET: Fetch subjects based on grade category
+app.get('/curriculum-subjects', (req, res) => {
+    const { category } = req.query; 
+    let sql = "SELECT * FROM curriculum_subjects";
+    let params = [];
+    
+    // If a category is requested, filter the table
+    if (category) {
+        sql += " WHERE grade_category = ?";
+        params.push(category);
+    }
+    
+    db.query(sql, params, (err, data) => {
+        if (err) return res.status(500).json(err);
+        res.json(data);
+    });
+});
+
+// POST: Add a new subject card
+app.post('/curriculum-subjects', (req, res) => {
+    const { subject_name, grade_category, periods_per_week, teacher_name, room_number, color } = req.body;
+    const sql = "INSERT INTO curriculum_subjects (subject_name, grade_category, periods_per_week, teacher_name, room_number, color) VALUES (?, ?, ?, ?, ?, ?)";
+    
+    const values = [subject_name, grade_category, periods_per_week, teacher_name || 'Unassigned', room_number || 'TBA', color || '#3b82f6'];
+    
+    db.query(sql, values, (err, result) => {
+        if (err) return res.status(500).json(err);
+        res.json({ message: "Subject added successfully", id: result.insertId });
+    });
+});
 
 // --- LEAVE REQUEST ENDPOINTS ---
 
