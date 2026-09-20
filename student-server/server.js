@@ -22,7 +22,7 @@ app.use(express.json()); // Allows sending JSON data
 const db = mysql.createPool({
   host: "localhost",
   user: "root",
-  password: "1234",
+  password: "MySql@123@Janith",
   database: "school_lms",
   port: process.env.DB_PORT || 3306,
   waitForConnections: true,

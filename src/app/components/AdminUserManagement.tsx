@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
-// src/apiConfig.js
+import { useState, useEffect, useRef, useCallback } from "react";
 import { API_BASE_URL } from "../../apiConfig";
+import * as XLSX from "xlsx";
 import {
   Search,
   Filter,
@@ -9,6 +9,13 @@ import {
   Edit,
   Trash2,
   Mail,
+  Upload,
+  X,
+  FileSpreadsheet,
+  CheckCircle2,
+  AlertCircle,
+  ChevronRight,
+  Users,
 } from "lucide-react";
 import {
   Card,
@@ -39,9 +46,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuLabel, // Added for better UI
+  DropdownMenuLabel,
 } from "@/app/components/ui/dropdown-menu";
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,92 +59,474 @@ import {
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+interface Student {
+  id?: string | number;
+  name: string;
+  email: string;
+  enrolledClass: string;
+  enrolled_class?: string;
+  status: string;
+}
+
+interface PreviewStudent {
+  name: string;
+  email: string;
+  enrolledClass: string;
+  status: string;
+  _valid: boolean;
+  _error?: string;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 const getStatusBadge = (status: string) => {
   switch (status) {
     case "active":
       return (
-        <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
+        <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-0">
           Active
         </Badge>
       );
     case "inactive":
       return (
-        <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100">
+        <Badge className="bg-gray-100 text-gray-700 hover:bg-gray-100 border-0">
           Inactive
         </Badge>
       );
     case "pending":
       return (
-        <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100">
+        <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100 border-0">
           Pending
         </Badge>
       );
     default:
-      return null;
+      return (
+        <Badge className="bg-gray-100 text-gray-500 hover:bg-gray-100 border-0">
+          {status || "Unknown"}
+        </Badge>
+      );
   }
 };
 
-export function AdminUserManagement() {
-  // 1. ALL STATES AT THE TOP
-  const [records, setRecords] = useState([]);
+const normalizeStatus = (val: string): string => {
+  const v = (val || "").toString().toLowerCase().trim();
+  if (["active", "inactive", "pending"].includes(v)) return v;
+  return "active";
+};
 
-  // FETCH DATA FROM MYSQL ON LOAD
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/students`)
-      .then((res) => res.json())
-      .then((data) => setRecords(data))
-      .catch((err) => console.log(err));
-  }, []); // Empty array means run once on load
+// Converts raw Excel class values like "10A", "10-A", "Grade 10A", "10", "Grade 10" → "Grade X"
+// Backend DB ENUM only accepts "Grade 5", "Grade 6", ... "Grade 12" (no section letter).
+const normalizeClass = (val: string): string => {
+  const raw = (val || "").toString().trim();
+  if (!raw) return "Grade 10";
+
+  // Strip leading "Grade" / "grade" / "GRADE" with optional space or hyphen
+  const withoutGrade = raw.replace(/^grade[\s-]*/i, "").trim();
+
+  // Match patterns like "10A", "10-A", "10 A", "10" — extract just the number
+  const match = withoutGrade.match(/^(\d+)/);
+  if (match) {
+    return `Grade ${match[1]}`;
+  }
+
+  // Fallback: return as-is (already "Grade 10" etc.)
+  return raw;
+};
+
+// ─── Excel Upload Modal ───────────────────────────────────────────────────────
+interface ExcelUploadModalProps {
+  onClose: () => void;
+  onSuccess: () => void;
+  apiBase: string;
+}
+
+function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps) {
+  const [step, setStep] = useState<"drop" | "preview" | "uploading" | "done">("drop");
+  const [isDragging, setIsDragging] = useState(false);
+  const [previewData, setPreviewData] = useState<PreviewStudent[]>([]);
+  const [fileName, setFileName] = useState("");
+  const [progress, setProgress] = useState(0);
+  const [uploadResults, setUploadResults] = useState({ success: 0, failed: 0 });
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const parseFile = useCallback((file: File) => {
+    if (!file) return;
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (e: ProgressEvent<FileReader>) => {
+      try {
+        const data = new Uint8Array(e.target!.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: "array" });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData: Record<string, unknown>[] = XLSX.utils.sheet_to_json(worksheet);
+
+        const parsed: PreviewStudent[] = jsonData.map((row) => {
+          const name = String(row.name || row.Name || row.NAME || "").trim();
+          const email = String(row.email || row.Email || row.EMAIL || "").trim();
+          const enrolledClass = normalizeClass(
+            String(
+              row.class || row.Class || row.CLASS ||
+              row.enrolledClass || row.EnrolledClass || row.enrolled_class ||
+              "10-A"
+            ).trim()
+          );
+          const status = normalizeStatus(
+            String(row.status || row.Status || row.STATUS || "active")
+          );
+
+          const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+          const valid = name.length > 0 && emailValid;
+          const errors: string[] = [];
+          if (!name) errors.push("Name missing");
+          if (!emailValid) errors.push("Invalid email");
+
+          return { name, email, enrolledClass, status, _valid: valid, _error: errors.join(", ") || undefined };
+        });
+
+        setPreviewData(parsed);
+        setStep("preview");
+      } catch {
+        alert("Could not read the file. Please make sure it's a valid Excel or CSV file.");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }, []);
+
+  const onDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
+  const onDragLeave = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); };
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file) parseFile(file);
+  };
+
+  const validRows = previewData.filter((r) => r._valid);
+  const invalidRows = previewData.filter((r) => !r._valid);
+
+  const handleUpload = async () => {
+    setStep("uploading");
+    setProgress(0);
+    let success = 0;
+    let failed = 0;
+    for (let i = 0; i < validRows.length; i++) {
+      const student = validRows[i];
+      try {
+        const res = await fetch(`${apiBase}/students`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: student.name, email: student.email, enrolledClass: student.enrolledClass, status: student.status }),
+        });
+        if (res.ok) success++; else failed++;
+      } catch { failed++; }
+      setProgress(Math.round(((i + 1) / validRows.length) * 100));
+    }
+    setUploadResults({ success, failed });
+    setStep("done");
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ backgroundColor: "rgba(0,0,0,0.6)", backdropFilter: "blur(4px)" }}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-2xl w-full overflow-hidden"
+        style={{ maxWidth: step === "preview" ? "900px" : "560px", maxHeight: "90vh" }}
+      >
+        {/* Modal Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-blue-600 flex items-center justify-center">
+              <FileSpreadsheet className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-gray-900 text-base leading-tight">Import Students from Excel</h2>
+              <p className="text-xs text-gray-500">
+                {step === "drop" && "Upload a .xlsx, .xls, or .csv file"}
+                {step === "preview" && `${previewData.length} rows detected in "${fileName}"`}
+                {step === "uploading" && `Uploading ${validRows.length} students…`}
+                {step === "done" && "Import complete"}
+              </p>
+            </div>
+          </div>
+          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Steps Indicator */}
+        <div className="px-6 py-3 bg-gray-50 border-b border-gray-100 flex items-center gap-2 text-xs text-gray-500">
+          <span className={step === "drop" ? "text-blue-600 font-semibold" : "text-gray-400"}>1. Upload File</span>
+          <ChevronRight className="h-3 w-3" />
+          <span className={step === "preview" ? "text-blue-600 font-semibold" : "text-gray-400"}>2. Preview Data</span>
+          <ChevronRight className="h-3 w-3" />
+          <span className={step === "uploading" || step === "done" ? "text-blue-600 font-semibold" : "text-gray-400"}>3. Import</span>
+        </div>
+
+        <div className="overflow-y-auto" style={{ maxHeight: "calc(90vh - 160px)" }}>
+
+          {/* STEP 1: Drop Zone */}
+          {step === "drop" && (
+            <div className="p-8 flex flex-col items-center gap-6">
+              <div
+                onDragOver={onDragOver}
+                onDragLeave={onDragLeave}
+                onDrop={onDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className={`w-full rounded-xl border-2 border-dashed transition-all duration-200 cursor-pointer flex flex-col items-center justify-center gap-4 py-16 px-8 ${
+                  isDragging ? "border-blue-500 bg-blue-50" : "border-gray-200 hover:border-blue-400 hover:bg-blue-50/40"
+                }`}
+              >
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  ref={fileInputRef}
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) parseFile(f); }}
+                />
+                <div className={`h-16 w-16 rounded-2xl flex items-center justify-center transition-colors ${isDragging ? "bg-blue-500" : "bg-blue-100"}`}>
+                  <Upload className={`h-8 w-8 transition-colors ${isDragging ? "text-white animate-bounce" : "text-blue-600"}`} />
+                </div>
+                <div className="text-center">
+                  <p className="font-semibold text-gray-800 text-lg">{isDragging ? "Release to upload!" : "Drag & Drop your file here"}</p>
+                  <p className="text-sm text-gray-500 mt-1">or <span className="text-blue-600 font-medium underline">click to browse</span></p>
+                  <p className="text-xs text-gray-400 mt-3">Supports .xlsx, .xls, .csv</p>
+                </div>
+              </div>
+
+              {/* Download Template */}
+              <a
+                href="/student_template.xlsx"
+                download="student_template.xlsx"
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-medium py-2.5 transition-colors"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Download Excel Template
+              </a>
+
+              {/* Column Guide */}
+              <div className="w-full rounded-xl border border-gray-100 bg-gray-50 p-4">
+                <p className="text-xs font-semibold text-gray-600 mb-3 uppercase tracking-wide">Expected Column Names</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { col: "name", desc: "Full name of student", required: true },
+                    { col: "email", desc: "Student email address", required: true },
+                    { col: "class", desc: "e.g. Grade 10, Grade 11", required: false },
+                    { col: "status", desc: "active / pending / inactive", required: false },
+                  ].map((c) => (
+                    <div key={c.col} className="flex items-start gap-2 bg-white rounded-lg p-2.5 border border-gray-100">
+                      <code className="text-xs font-mono bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded font-semibold">{c.col}</code>
+                      <div>
+                        <p className="text-xs text-gray-600 leading-tight">{c.desc}</p>
+                        {c.required && <span className="text-[10px] text-red-500 font-medium">Required</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: Preview */}
+          {step === "preview" && (
+            <div className="flex flex-col">
+              {/* Stats bar */}
+              <div className="grid grid-cols-3 gap-px bg-gray-100">
+                <div className="bg-white px-5 py-3 text-center">
+                  <p className="text-2xl font-bold text-gray-900">{previewData.length}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Total Rows</p>
+                </div>
+                <div className="bg-white px-5 py-3 text-center">
+                  <p className="text-2xl font-bold text-green-600">{validRows.length}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Ready to Import</p>
+                </div>
+                <div className="bg-white px-5 py-3 text-center">
+                  <p className="text-2xl font-bold text-red-500">{invalidRows.length}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">Skipped (Errors)</p>
+                </div>
+              </div>
+
+              {/* Preview Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 border-b border-gray-100">
+                    <tr>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide w-8">#</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Name</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Email</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Class</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+                      <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide">Valid</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewData.map((row, i) => (
+                      <tr key={i} className={`border-b border-gray-50 ${row._valid ? "bg-white hover:bg-gray-50" : "bg-red-50/60 hover:bg-red-50"}`}>
+                        <td className="px-4 py-2.5 text-gray-400 text-xs font-mono">{i + 1}</td>
+                        <td className="px-4 py-2.5 font-medium text-gray-800">
+                          {row.name || <span className="text-red-400 italic text-xs">Missing</span>}
+                        </td>
+                        <td className="px-4 py-2.5 text-gray-600">
+                          {row.email || <span className="text-red-400 italic text-xs">Missing</span>}
+                        </td>
+                        <td className="px-4 py-2.5 text-gray-600">{row.enrolledClass}</td>
+                        <td className="px-4 py-2.5">{getStatusBadge(row.status)}</td>
+                        <td className="px-4 py-2.5 text-center">
+                          {row._valid ? (
+                            <CheckCircle2 className="h-4 w-4 text-green-500 mx-auto" />
+                          ) : (
+                            <div className="flex flex-col items-center gap-0.5">
+                              <AlertCircle className="h-4 w-4 text-red-400 mx-auto" />
+                              <span className="text-[10px] text-red-400">{row._error}</span>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {invalidRows.length > 0 && (
+                <div className="mx-4 my-3 px-3 py-2 bg-yellow-50 border border-yellow-200 rounded-lg flex items-start gap-2">
+                  <AlertCircle className="h-4 w-4 text-yellow-600 mt-0.5 shrink-0" />
+                  <p className="text-xs text-yellow-700">
+                    {invalidRows.length} row(s) have errors and will be skipped.
+                    Only the <span className="font-semibold text-green-700">{validRows.length} valid rows</span> will be added.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* STEP 3: Uploading */}
+          {step === "uploading" && (
+            <div className="p-10 flex flex-col items-center gap-6">
+              <div className="h-20 w-20 rounded-full bg-blue-50 flex items-center justify-center">
+                <Users className="h-10 w-10 text-blue-600 animate-pulse" />
+              </div>
+              <div className="w-full max-w-sm text-center">
+                <p className="font-semibold text-gray-800 mb-1">Importing {validRows.length} students…</p>
+                <p className="text-sm text-gray-500 mb-4">Please wait, do not close this window.</p>
+                <div className="w-full bg-gray-100 rounded-full h-3 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-blue-600 transition-all duration-300"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+                <p className="text-xs text-gray-400 mt-2">{progress}% complete</p>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Done */}
+          {step === "done" && (
+            <div className="p-10 flex flex-col items-center gap-5">
+              <div className="h-20 w-20 rounded-full bg-green-50 flex items-center justify-center">
+                <CheckCircle2 className="h-10 w-10 text-green-500" />
+              </div>
+              <div className="text-center">
+                <p className="font-bold text-gray-900 text-xl mb-1">Import Complete!</p>
+                <p className="text-sm text-gray-500">Here's a summary:</p>
+              </div>
+              <div className="flex gap-4">
+                <div className="text-center px-6 py-4 bg-green-50 rounded-xl border border-green-100">
+                  <p className="text-3xl font-bold text-green-600">{uploadResults.success}</p>
+                  <p className="text-xs text-green-700 mt-1 font-medium">Students Added</p>
+                </div>
+                {uploadResults.failed > 0 && (
+                  <div className="text-center px-6 py-4 bg-red-50 rounded-xl border border-red-100">
+                    <p className="text-3xl font-bold text-red-500">{uploadResults.failed}</p>
+                    <p className="text-xs text-red-600 mt-1 font-medium">Failed</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between gap-3">
+          {step === "drop" && (
+            <>
+              <div />
+              <Button variant="outline" onClick={onClose} className="text-gray-600">Cancel</Button>
+            </>
+          )}
+          {step === "preview" && (
+            <>
+              <Button variant="outline" onClick={() => { setStep("drop"); setPreviewData([]); }} className="text-gray-600">
+                ← Back
+              </Button>
+              <Button onClick={handleUpload} disabled={validRows.length === 0} className="bg-blue-600 hover:bg-blue-700 text-white min-w-[180px]">
+                <Upload className="h-4 w-4 mr-2" />
+                Import {validRows.length} Student{validRows.length !== 1 ? "s" : ""}
+              </Button>
+            </>
+          )}
+          {step === "uploading" && (
+            <>
+              <div />
+              <Button disabled className="min-w-[160px] opacity-60 cursor-not-allowed">Uploading…</Button>
+            </>
+          )}
+          {step === "done" && (
+            <>
+              <div />
+              <Button onClick={() => { onSuccess(); onClose(); }} className="bg-green-600 hover:bg-green-700 text-white min-w-[160px]">
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Done
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+export function AdminUserManagement() {
+  const [records, setRecords] = useState<Student[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | number | null>(null);
+  const [newStudent, setNewStudent] = useState({ name: "", enrolledClass: "Grade 10", email: "", status: "active" });
+  const [deleteId, setDeleteId] = useState<string | number | null>(null);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
-  // Edit State
-  const [editingId, setEditingId] = useState<string | null>(null);
-
-  const [newStudent, setNewStudent] = useState({
-    name: "",
-    enrolledClass: "Grade 10-A",
-    email: "",
-    status: "active",
-  });
-
-  // Track the ID of the student we MIGHT delete
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-
-  // 1. Triggered when you click the trash icon
-  const confirmDelete = (id: string) => {
-    setDeleteId(id); // This opens the dialog
+  const fetchStudents = () => {
+    fetch(`${API_BASE_URL}/students`)
+      .then((res) => res.json())
+      .then((data) => setRecords(data))
+      .catch((err) => console.error(err));
   };
 
-  // 2. Triggered when you click "Continue" in the dialog
+  useEffect(() => { fetchStudents(); }, []);
+
+  const confirmDelete = (id: string | number) => setDeleteId(id);
+
   const executeDelete = async () => {
     if (deleteId) {
       try {
-        await fetch(`${API_BASE_URL}/students/${deleteId}`, {
-          method: "DELETE",
-        });
-        // Update UI locally without reload
-        setRecords(records.filter((record) => record.id !== deleteId));
+        await fetch(`${API_BASE_URL}/students/${deleteId}`, { method: "DELETE" });
+        setRecords(records.filter((r) => r.id !== deleteId));
         setDeleteId(null);
-      } catch (err) {
-        console.log(err);
-      }
+      } catch (err) { console.error(err); }
     }
   };
 
-  const startEdit = (record: any) => {
-    setEditingId(record.id);
-    setNewStudent({
-      name: record.name,
-      email: record.email,
-      enrolledClass: record.enrolledClass,
-      status: record.status,
-    });
-    setIsFormOpen(true); // Open the form
+  const startEdit = (record: Student) => {
+    setEditingId(record.id!);
+    setNewStudent({ name: record.name, email: record.email, enrolledClass: record.enrolledClass || record.enrolled_class || "Grade 10", status: record.status });
+    setIsFormOpen(true);
   };
 
-  const handleUpdateStudent = async (e) => {
+  const handleUpdateStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await fetch(`${API_BASE_URL}/students/${editingId}`, {
@@ -146,13 +534,14 @@ export function AdminUserManagement() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newStudent),
       });
-      window.location.reload(); // Refresh to see changes
-    } catch (err) {
-      console.log(err);
-    }
+      fetchStudents();
+      setIsFormOpen(false);
+      setEditingId(null);
+      setNewStudent({ name: "", email: "", enrolledClass: "Grade 10", status: "active" });
+    } catch (err) { console.error(err); }
   };
 
-  const handleAddStudent = async (e) => {
+  const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await fetch(`${API_BASE_URL}/students`, {
@@ -160,41 +549,22 @@ export function AdminUserManagement() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newStudent),
       });
-
-      // Refresh the list automatically
-      window.location.reload();
-      // OR create a fetchStudents() function to call here for smoother UX
-    } catch (err) {
-      console.log(err);
-    }
+      fetchStudents();
+      setIsFormOpen(false);
+      setNewStudent({ name: "", email: "", enrolledClass: "Grade 10", status: "active" });
+    } catch (err) { console.error(err); }
   };
 
-  // 3. Filter Logic
-  // 3. Filter Logic (FIXED)
-  const filteredRecords = records.filter((record: any) => {
-    // 1. Handle potential database field mismatch (camelCase vs snake_case)
+  const filteredRecords = records.filter((record) => {
     const studentClass = record.enrolledClass || record.enrolled_class || "";
-    const studentName = record.name || "";
-    const studentEmail = record.email || "";
-    const studentId = String(record.id || "");
-
-    // 2. Search Filter
     const matchesSearch =
-      studentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      studentId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      studentEmail.toLowerCase().includes(searchTerm.toLowerCase());
-
-    // 3. Grade Filter (Safe Check)
-    // We check if the class string (e.g., "Grade 10-A") includes the filter (e.g., "Grade 10")
-    const matchesGrade =
-      gradeFilter === "all" ||
-      (studentClass && studentClass.toString().includes(gradeFilter));
-
+      record.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(record.id || "").includes(searchTerm) ||
+      record.email?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesGrade = gradeFilter === "all" || studentClass.toString().includes(gradeFilter);
     return matchesSearch && matchesGrade;
   });
-  // ... existing filter logic ...
 
-  // CALCULATE STATS
   const stats = {
     total: records.length,
     active: records.filter((r) => r.status === "active").length,
@@ -202,11 +572,10 @@ export function AdminUserManagement() {
     inactive: records.filter((r) => r.status === "inactive").length,
   };
 
-  // return ( ...
-
   return (
     <div className="min-h-screen bg-gray-100">
       <div className="p-8 max-w-[1600px] mx-auto">
+
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl mb-2">User Management</h1>
@@ -218,100 +587,42 @@ export function AdminUserManagement() {
           <Card className="mb-6 border-2 border-blue-100 bg-blue-50/30 animate-in fade-in slide-in-from-top-4">
             <CardHeader>
               <CardTitle className="text-lg">
-                {editingId
-                  ? "Edit Student Information"
-                  : "Add New Student Information"}
+                {editingId ? "Edit Student Information" : "Add New Student"}
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <form
-                onSubmit={editingId ? handleUpdateStudent : handleAddStudent}
-                className="gap-4"
-              >
-                {/* ROW 1: The Input Fields */}
+              <form onSubmit={editingId ? handleUpdateStudent : handleAddStudent}>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                  {/* 1. Name */}
-                  <div className="space-y-2">
-                    <Input
-                      placeholder="Full Name"
-                      required
-                      value={newStudent.name}
-                      onChange={(e) =>
-                        setNewStudent({ ...newStudent, name: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  {/* 2. Email */}
-                  <div className="space-y-2">
-                    <Input
-                      type="email"
-                      placeholder="Email Address"
-                      required
-                      value={newStudent.email}
-                      onChange={(e) =>
-                        setNewStudent({ ...newStudent, email: e.target.value })
-                      }
-                    />
-                  </div>
-
-                  {/* 3. Class Selection */}
-                  <div className="space-y-2">
-                    <Select
-                      value={newStudent.enrolledClass}
-                      onValueChange={(val) =>
-                        setNewStudent({ ...newStudent, enrolledClass: val })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select Class" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Grade 5">Grade 5</SelectItem>
-                        <SelectItem value="Grade 6">Grade 6</SelectItem>
-                        <SelectItem value="Grade 7">Grade 7</SelectItem>
-                        <SelectItem value="Grade 8">Grade 8</SelectItem>
-                        <SelectItem value="Grade 9">Grade 9</SelectItem>
-                        <SelectItem value="Grade 10">Grade 10</SelectItem>
-                        <SelectItem value="Grade 11">Grade 11</SelectItem>
-                        <SelectItem value="Grade 12">Grade 12</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* 4. STATUS SELECTION (New Feature) */}
-                  <div className="space-y-2">
-                    <Select
-                      value={newStudent.status}
-                      onValueChange={(val) =>
-                        setNewStudent({ ...newStudent, status: val })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Account Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="active">
-                          <span className="flex items-center text-green-600">
-                            Active
-                          </span>
-                        </SelectItem>
-                        <SelectItem value="pending">
-                          <span className="flex items-center text-yellow-600">
-                            Pending
-                          </span>
-                        </SelectItem>
-                        <SelectItem value="inactive">
-                          <span className="flex items-center text-gray-500">
-                            Inactive
-                          </span>
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <Input
+                    placeholder="Full Name"
+                    required
+                    value={newStudent.name}
+                    onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })}
+                  />
+                  <Input
+                    type="email"
+                    placeholder="Email Address"
+                    required
+                    value={newStudent.email}
+                    onChange={(e) => setNewStudent({ ...newStudent, email: e.target.value })}
+                  />
+                  <Select value={newStudent.enrolledClass} onValueChange={(val) => setNewStudent({ ...newStudent, enrolledClass: val })}>
+                    <SelectTrigger><SelectValue placeholder="Select Class" /></SelectTrigger>
+                    <SelectContent>
+                      {["Grade 5","Grade 6","Grade 7","Grade 8","Grade 9","Grade 10","Grade 11","Grade 12"].map((g) => (
+                        <SelectItem key={g} value={g}>{g}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={newStudent.status} onValueChange={(val) => setNewStudent({ ...newStudent, status: val })}>
+                    <SelectTrigger><SelectValue placeholder="Account Status" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active"><span className="text-green-600">Active</span></SelectItem>
+                      <SelectItem value="pending"><span className="text-yellow-600">Pending</span></SelectItem>
+                      <SelectItem value="inactive"><span className="text-gray-500">Inactive</span></SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
-
-                {/* ROW 2: The Buttons (Full Width) */}
                 <div className="flex gap-2 justify-end">
                   <Button
                     type="button"
@@ -319,20 +630,12 @@ export function AdminUserManagement() {
                     onClick={() => {
                       setIsFormOpen(false);
                       setEditingId(null);
-                      setNewStudent({
-                        name: "",
-                        email: "",
-                        enrolledClass: "Grade 10-A",
-                        status: "active",
-                      });
+                      setNewStudent({ name: "", email: "", enrolledClass: "Grade 10", status: "active" });
                     }}
                   >
                     Cancel
                   </Button>
-                  <Button
-                    type="submit"
-                    className="bg-green-600 hover:bg-green-700 min-w-[150px]"
-                  >
+                  <Button type="submit" className="bg-green-600 hover:bg-green-700 min-w-[150px]">
                     {editingId ? "Update Student" : "Save Student"}
                   </Button>
                 </div>
@@ -346,41 +649,50 @@ export function AdminUserManagement() {
           <CardHeader className="border-b border-gray-200">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <CardTitle className="text-xl">Student Records</CardTitle>
-
               <div className="flex flex-col sm:flex-row gap-3">
-                <div className="relative flex-1 min-w-[300px]">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                {/* Search */}
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
                     type="text"
-                    placeholder="Search by name, ID, or email..."
+                    placeholder="Search students…"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="pl-10"
                   />
                 </div>
 
+                {/* Grade Filter */}
                 <Select value={gradeFilter} onValueChange={setGradeFilter}>
-                  <SelectTrigger className="w-[180px]">
+                  <SelectTrigger className="w-[150px]">
                     <Filter className="h-4 w-4 mr-2" />
-                    <SelectValue placeholder="Filter by Grade" />
+                    <SelectValue placeholder="Grade Filter" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Grades</SelectItem>
-                    <SelectItem value="Grade 10">Grade 10</SelectItem>
-                    <SelectItem value="Grade 11">Grade 11</SelectItem>
-                    <SelectItem value="Grade 12">Grade 12</SelectItem>
+                    {["Grade 5","Grade 6","Grade 7","Grade 8","Grade 9","Grade 10","Grade 11","Grade 12"].map((g) => (
+                      <SelectItem key={g} value={g}>{g}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
 
+                {/* Import from Excel Button */}
                 <Button
-                  onClick={() => {
-                    setIsFormOpen(!isFormOpen);
-                    setEditingId(null); // Ensure we aren't in edit mode if we click Add
-                  }}
-                  className="bg-blue-600 hover:bg-blue-700 text-white"
+                  onClick={() => setIsUploadModalOpen(true)}
+                  variant="outline"
+                  className="border-blue-300 text-blue-700 hover:bg-blue-50 hover:border-blue-400 min-w-[170px]"
+                >
+                  <FileSpreadsheet className="h-4 w-4 mr-2" />
+                  Import from Excel
+                </Button>
+
+                {/* Add User Button */}
+                <Button
+                  onClick={() => { setIsFormOpen(!isFormOpen); setEditingId(null); }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white min-w-[130px]"
                 >
                   <UserPlus className="h-4 w-4 mr-2" />
-                  {isFormOpen ? "Close Form" : "Add New User"}
+                  {isFormOpen ? "Close Form" : "Add User"}
                 </Button>
               </div>
             </div>
@@ -396,70 +708,45 @@ export function AdminUserManagement() {
                     <TableHead>Email</TableHead>
                     <TableHead>Enrolled Class</TableHead>
                     <TableHead>Account Status</TableHead>
-                    <TableHead className="w-[80px] text-center">
-                      Actions
-                    </TableHead>
+                    <TableHead className="w-[80px] text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredRecords.map((record) => (
                     <TableRow key={record.id} className="hover:bg-gray-50">
-                      <TableCell className="font-mono text-sm">
-                        {record.id}
-                      </TableCell>
-                      <TableCell>{record.name}</TableCell>
+                      <TableCell className="font-mono text-sm">{record.id}</TableCell>
+                      <TableCell className="font-medium">{record.name}</TableCell>
                       <TableCell className="text-gray-600">
                         <div className="flex items-center gap-2">
                           <Mail className="h-4 w-4 text-gray-400" />
                           {record.email}
                         </div>
                       </TableCell>
-                      <TableCell>{record.enrolled_class}</TableCell>
+                      <TableCell>{record.enrolled_class || record.enrolledClass}</TableCell>
                       <TableCell>{getStatusBadge(record.status)}</TableCell>
-
-                      {/* --- FIXED DROPDOWN SECTION --- */}
                       <TableCell className="text-center">
                         <DropdownMenu>
-                          {/* We removed 'asChild' to make the trigger reliable */}
                           <DropdownMenuTrigger className="h-8 w-8 p-0 flex items-center justify-center rounded-md hover:bg-gray-100 transition-colors focus:outline-none">
                             <MoreVertical className="h-4 w-4 text-gray-500" />
                           </DropdownMenuTrigger>
-
-                          {/* Added bg-white and z-50 so it sits ON TOP of the table */}
-                          <DropdownMenuContent
-                            align="end"
-                            className="bg-white z-50 shadow-lg border border-gray-200 min-w-[150px]"
-                          >
-                            <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold text-gray-500">
-                              Actions
-                            </DropdownMenuLabel>
-
-                            <DropdownMenuItem
-                              onClick={() => startEdit(record)}
-                              className="cursor-pointer px-2 py-1.5 hover:bg-gray-50 flex items-center gap-2"
-                            >
+                          <DropdownMenuContent align="end" className="bg-white z-50 shadow-lg border border-gray-200 min-w-[150px]">
+                            <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold text-gray-500">Actions</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => startEdit(record)} className="cursor-pointer px-2 py-1.5 hover:bg-gray-50 flex items-center gap-2">
                               <Edit className="h-4 w-4 text-blue-600" />
                               <span>Edit</span>
                             </DropdownMenuItem>
-
                             <DropdownMenuItem className="cursor-pointer px-2 py-1.5 hover:bg-gray-50 flex items-center gap-2">
                               <Mail className="h-4 w-4 text-gray-600" />
                               <span>Email</span>
                             </DropdownMenuItem>
-
                             <div className="h-px bg-gray-100 my-1" />
-
-                            <DropdownMenuItem
-                              onClick={() => confirmDelete(record.id)} // <--- Updated function
-                              className="text-red-600 cursor-pointer px-2 py-1.5 hover:bg-red-50 flex items-center gap-2"
-                            >
+                            <DropdownMenuItem onClick={() => confirmDelete(record.id!)} className="text-red-600 cursor-pointer px-2 py-1.5 hover:bg-red-50 flex items-center gap-2">
                               <Trash2 className="h-4 w-4" />
                               <span>Delete</span>
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
-                      {/* --- END FIXED DROPDOWN --- */}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -468,9 +755,7 @@ export function AdminUserManagement() {
 
             {filteredRecords.length === 0 && (
               <div className="text-center py-12">
-                <p className="text-gray-500">
-                  No students found matching your criteria
-                </p>
+                <p className="text-gray-500">No students found matching your criteria</p>
               </div>
             )}
 
@@ -479,86 +764,52 @@ export function AdminUserManagement() {
                 Showing {filteredRecords.length} of {records.length} students
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled>
-                  Previous
-                </Button>
-                <Button variant="outline" size="sm">
-                  Next
-                </Button>
+                <Button variant="outline" size="sm" disabled>Previous</Button>
+                <Button variant="outline" size="sm">Next</Button>
               </div>
             </div>
           </CardContent>
         </Card>
+
+        {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-6">
-          {/* Total Students */}
-          <Card className="border-0 shadow-sm bg-white hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between space-y-0 pb-2">
-                <p className="text-sm font-medium text-gray-500">
-                  Total Students
-                </p>
-              </div>
-              <div className="text-3xl font-bold" style={{ color: "#2563eb" }}>
-                {stats.total}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Active Students */}
-          <Card className="border-0 shadow-sm bg-white hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between space-y-0 pb-2">
-                <p className="text-sm font-medium text-gray-500">Active</p>
-              </div>
-              <div className="text-3xl font-bold text-green-600">
-                {stats.active}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Pending Students */}
-          <Card className="border-0 shadow-sm bg-white hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between space-y-0 pb-2">
-                <p className="text-sm font-medium text-gray-500">Pending</p>
-              </div>
-              <div className="text-3xl font-bold text-yellow-600">
-                {stats.pending}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Inactive Students */}
-          <Card className="border-0 shadow-sm bg-white hover:shadow-md transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between space-y-0 pb-2">
-                <p className="text-sm font-medium text-gray-500">Inactive</p>
-              </div>
-              <div className="text-3xl font-bold text-gray-600">
-                {stats.inactive}
-              </div>
-            </CardContent>
-          </Card>
+          {[
+            { label: "Total Students", value: stats.total, color: "#2563eb" },
+            { label: "Active", value: stats.active, color: "#16a34a" },
+            { label: "Pending", value: stats.pending, color: "#ca8a04" },
+            { label: "Inactive", value: stats.inactive, color: "#6b7280" },
+          ].map((stat) => (
+            <Card key={stat.label} className="border-0 shadow-sm bg-white hover:shadow-md transition-shadow">
+              <CardContent className="p-6">
+                <p className="text-sm font-medium text-gray-500 mb-2">{stat.label}</p>
+                <div className="text-3xl font-bold" style={{ color: stat.color }}>{stat.value}</div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       </div>
+
+      {/* Excel Upload Modal */}
+      {isUploadModalOpen && (
+        <ExcelUploadModal
+          onClose={() => setIsUploadModalOpen(false)}
+          onSuccess={fetchStudents}
+          apiBase={API_BASE_URL}
+        />
+      )}
+
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <AlertDialogContent className="bg-white">
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the
-              student record from the database.
+              This action cannot be undone. This will permanently delete the student record from the database.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setDeleteId(null)}>
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={executeDelete}
-              className="bg-red-600 hover:bg-red-700 text-white"
-            >
+            <AlertDialogCancel onClick={() => setDeleteId(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={executeDelete} className="bg-red-600 hover:bg-red-700 text-white">
               Delete Record
             </AlertDialogAction>
           </AlertDialogFooter>
