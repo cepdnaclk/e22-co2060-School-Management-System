@@ -29,8 +29,6 @@ CREATE TABLE `curriculum_subjects` (
   `subject_name` varchar(100) NOT NULL,
   `grade_category` enum('6-9','10-11','12') NOT NULL,
   `periods_per_week` int NOT NULL DEFAULT '4',
-  `teacher_name` varchar(100) DEFAULT 'Unassigned',
-  `room_number` varchar(20) DEFAULT 'TBA',
   `color` varchar(20) DEFAULT '#3b82f6',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -42,7 +40,7 @@ CREATE TABLE `curriculum_subjects` (
 
 LOCK TABLES `curriculum_subjects` WRITE;
 /*!40000 ALTER TABLE `curriculum_subjects` DISABLE KEYS */;
-INSERT INTO `curriculum_subjects` VALUES (1,'Mathematics','6-9',5,'Mr. Silva','Rm-101','#3b82f6'),(2,'Science','6-9',5,'Mrs. Perera','Lab-1','#10b981'),(3,'Mathematics','10-11',6,'Mr. Chen','A101','#3b82f6'),(4,'Physics','10-11',6,'Dr. Smith','B205','#8b5cf6'),(5,'Chemistry','10-11',6,'Ms. Johnson','B203','#ec4899'),(6,'History','6-9',6,'Mr. James Smith','History room','#3b82f6');
+INSERT INTO `curriculum_subjects` VALUES (1,'Mathematics','6-9',5,'#3b82f6'),(2,'Science','6-9',5,'#10b981'),(3,'Mathematics','10-11',6,'#3b82f6'),(4,'Physics','10-11',6,'#8b5cf6'),(5,'Chemistry','10-11',6,'#ec4899'),(6,'History','6-9',6,'#3b82f6');
 /*!40000 ALTER TABLE `curriculum_subjects` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

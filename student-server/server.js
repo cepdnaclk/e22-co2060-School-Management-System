@@ -33,36 +33,149 @@ const db = mysql.createPool({
 });
 
 // 2. Test the connection
+// 2. Test the connection and Initialize Database Schema
 db.getConnection((err, connection) => {
   if (err) {
     console.error("Database connection failed:", err.message);
-  } else {
-    console.log("Connected to Online MySQL Database Pool!");
-    connection.release(); // Send it back to the pool
-
-    // Create leave_requests table if not exists
-    const createTableSQL = `
-            CREATE TABLE IF NOT EXISTS leave_requests (
-                id INT AUTO_INCREMENT PRIMARY KEY,
-                teacher_id INT,
-                leave_type ENUM('sick', 'casual', 'working'),
-                leave_date DATE,
-                reason TEXT,
-                status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
-                submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                approved_by INT NULL,
-                FOREIGN KEY (teacher_id) REFERENCES teachers(id),
-                FOREIGN KEY (approved_by) REFERENCES teachers(id)
-            )
-        `;
-    db.query(createTableSQL, (err) => {
-      if (err) {
-        console.error("Error creating leave_requests table:", err.message);
-      } else {
-        console.log("leave_requests table ready");
-      }
-    });
+    return;
   }
+  
+  console.log("Connected to Online MySQL Database Pool!");
+
+  // Array of all table schemas needed for the application
+  const tableSchemas = [
+    `CREATE TABLE IF NOT EXISTS users (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(100) UNIQUE NOT NULL,
+      password VARCHAR(255) NOT NULL,
+      role VARCHAR(50) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+    
+    `CREATE TABLE IF NOT EXISTS teachers (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(100) UNIQUE NOT NULL,
+      subject_specialty VARCHAR(100),
+      status VARCHAR(50) DEFAULT 'Active',
+      assigned_class VARCHAR(50),
+      employment_type VARCHAR(50) DEFAULT 'Full-Time',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS students (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(100) UNIQUE,
+      enrolled_class VARCHAR(50),
+      status VARCHAR(50) DEFAULT 'Active',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS classes (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      class_name VARCHAR(50) UNIQUE NOT NULL,
+      room_number VARCHAR(50) NOT NULL,
+      homeroom_teacher_id INT NULL,
+      FOREIGN KEY (homeroom_teacher_id) REFERENCES teachers(id) ON DELETE SET NULL
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS attendance (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      student_id INT NOT NULL,
+      date DATE NOT NULL,
+      status ENUM('present', 'absent', 'late') NOT NULL,
+      UNIQUE KEY unique_attendance (student_id, date),
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS curriculum_subjects (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      subject_name VARCHAR(100) NOT NULL,
+      grade_category VARCHAR(20) NOT NULL,
+      periods_per_week INT NOT NULL,
+      teacher_name VARCHAR(100) DEFAULT 'Unassigned',
+      room_number VARCHAR(50) DEFAULT 'TBA',
+      color VARCHAR(20) DEFAULT '#3b82f6'
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS school_settings (
+      id INT PRIMARY KEY,
+      academic_year VARCHAR(20),
+      start_date VARCHAR(50),
+      end_date VARCHAR(50),
+      total_working_days INT,
+      holidays INT
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS leave_requests (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      teacher_id INT NOT NULL,
+      leave_type ENUM('sick', 'casual', 'working'),
+      leave_date DATE NOT NULL,
+      reason TEXT,
+      status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+      submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      approved_by INT NULL,
+      FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE CASCADE,
+      FOREIGN KEY (approved_by) REFERENCES teachers(id) ON DELETE SET NULL
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS timetables (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      section_name VARCHAR(50) NOT NULL,
+      day_of_week VARCHAR(20) NOT NULL,
+      start_time VARCHAR(20) NOT NULL,
+      class_id VARCHAR(100),
+      subject VARCHAR(100),
+      teacher_name VARCHAR(100),
+      room_number VARCHAR(50),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+
+    // Optional tables based on your dashboard queries
+    `CREATE TABLE IF NOT EXISTS student_gpa_history (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      student_id INT NOT NULL,
+      semester VARCHAR(50),
+      gpa DECIMAL(3,2),
+      FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    )`,
+
+    `CREATE TABLE IF NOT EXISTS activity_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      action VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`
+  ];
+
+  // Execute all table creations sequentially
+  const initializeDatabase = async () => {
+    for (const schema of tableSchemas) {
+      await new Promise((resolve, reject) => {
+        connection.query(schema, (err) => {
+          if (err) {
+            console.error(`Error creating table: ${err.message}`);
+            reject(err);
+          } else {
+            resolve();
+          }
+        });
+      });
+    }
+
+    // Insert default school settings if they don't exist
+    connection.query(
+      `INSERT IGNORE INTO school_settings (id, academic_year, start_date, end_date, total_working_days, holidays) 
+       VALUES (1, '2025-2026', 'Aug 2025', 'May 2026', 180, 20)`
+    );
+
+    console.log("All database tables checked/created successfully.");
+    connection.release();
+  };
+
+  initializeDatabase().catch(() => connection.release());
 });
 // db.connect(err => {
 //     if (err) {
@@ -863,7 +976,7 @@ app.get('/curriculum-subjects', (req, res) => {
 // POST: Add a new subject card
 app.post('/curriculum-subjects', (req, res) => {
     const { subject_name, grade_category, periods_per_week, teacher_name, room_number, color } = req.body;
-    const sql = "INSERT INTO curriculum_subjects (subject_name, grade_category, periods_per_week, teacher_name, room_number, color) VALUES (?, ?, ?, ?, ?, ?)";
+    const sql = "INSERT INTO curriculum_subjects (subject_name, grade_category, periods_per_week, color) VALUES (?, ?, ?, ?, ?, ?)";
     
     const values = [subject_name, grade_category, periods_per_week, teacher_name || 'Unassigned', room_number || 'TBA', color || '#3b82f6'];
     
@@ -931,4 +1044,211 @@ app.get("/leave-requests", (req, res) => {
 const PORT = process.env.PORT || 8081;
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server is running on port ${PORT}`);
+});
+
+
+
+
+// POST: Add a new subject card
+app.post('/curriculum-subjects', (req, res) => {
+    const { subject_name, grade_category, periods_per_week, teacher_id, room_number, color } = req.body;
+    
+    const sql = `
+      INSERT INTO curriculum_subjects 
+      (subject_name, grade_category, periods_per_week, teacher_id, room_number, color) 
+      VALUES (?, ?, ?, ?, ?, ?)
+    `;
+    
+    // Pass null if teacher_id is empty/unassigned so the DB accepts it
+    const validTeacherId = teacher_id && teacher_id !== 'unassigned' ? parseInt(teacher_id) : null;
+    
+    const values = [
+        subject_name, 
+        grade_category, 
+        periods_per_week, 
+        validTeacherId, 
+        room_number || 'TBA', 
+        color || '#3b82f6'
+    ];
+    
+    db.query(sql, values, (err, result) => {
+        if (err) {
+            console.error(err);
+            return res.status(500).json(err);
+        }
+        res.json({ message: "Subject added successfully", id: result.insertId });
+    });
+});
+
+
+
+// --- TIMETABLE SCHEDULE ENDPOINTS ---
+
+// POST: Save the entire generated master schedule to the database
+// POST: Save the entire generated master schedule to the database
+app.post("/schedules", (req, res) => {
+  const { schedules } = req.body;
+
+  if (!schedules || schedules.length === 0) {
+    return res.status(400).json({ message: "No schedule data provided" });
+  }
+
+  // Use a transaction so we don't wipe old schedules if the new one fails
+  db.getConnection((err, connection) => {
+    if (err) return res.status(500).json({ message: "Database connection error" });
+
+    connection.beginTransaction(async (err) => {
+      if (err) {
+        connection.release();
+        return res.status(500).json({ message: "Transaction start failed" });
+      }
+
+      try {
+        // 1. Clear old master schedule and old teacher timetables
+        await new Promise((resolve, reject) => {
+          connection.query("DELETE FROM timetables", (err) => err ? reject(err) : resolve());
+        });
+        await new Promise((resolve, reject) => {
+          connection.query("DELETE FROM teacher_timetable", (err) => err ? reject(err) : resolve());
+        });
+
+        // 2. Insert into the main `timetables` table
+        const masterValues = schedules.map(s => [
+          s.section, s.day, s.time_slot, s.class_id, s.subject, s.teacher_id, s.room
+        ]);
+
+        const insertMasterQuery = `
+          INSERT INTO timetables 
+          (section_name, day_of_week, start_time, class_id, subject, teacher_id, room_number) 
+          VALUES ?
+        `;
+
+        await new Promise((resolve, reject) => {
+          connection.query(insertMasterQuery, [masterValues], (err) => err ? reject(err) : resolve());
+        });
+
+        // 3. Process data for `teacher_timetable` (Pivoted format)
+        const teacherSchedules = {};
+        const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+        
+        // Group the incoming slots by teacher and day
+        schedules.forEach(s => {
+          if (!s.teacher_id) return; // Skip unassigned classes
+
+          const key = `${s.teacher_id}_${s.day}`;
+          if (!teacherSchedules[key]) {
+             teacherSchedules[key] = {
+                teacher_id: s.teacher_id,
+                day: s.day,
+                "07:45": "Free",
+                "08:25": "Free",
+                "09:05": "Free",
+                "09:45": "Free",
+                "10:25": "Free",
+                "11:05": "Interval", // Defaults to Interval for this specific block
+                "11:30": "Free",
+                "12:10": "Free",
+                "12:50": "Free"
+             };
+          }
+          // Insert the section (e.g., "11-A") into the correct time slot
+          teacherSchedules[key][s.time_slot] = s.section;
+        });
+
+        // Ensure every active teacher gets a full 5-day row structure, even on days they have no classes
+        const activeTeachers = [...new Set(schedules.map(s => s.teacher_id).filter(id => id))];
+        activeTeachers.forEach(teacherId => {
+            daysOfWeek.forEach(day => {
+                const key = `${teacherId}_${day}`;
+                if (!teacherSchedules[key]) {
+                    teacherSchedules[key] = {
+                        teacher_id: teacherId, day: day,
+                        "07:45": "Free", "08:25": "Free", "09:05": "Free",
+                        "09:45": "Free", "10:25": "Free", "11:05": "Interval",
+                        "11:30": "Free", "12:10": "Free", "12:50": "Free"
+                    };
+                }
+            });
+        });
+
+        // Convert the object mapping into a nested array for SQL bulk insert
+        const teacherValues = Object.values(teacherSchedules).map(t => [
+            t.teacher_id, t.day,
+            t["07:45"], t["08:25"], t["09:05"], t["09:45"], t["10:25"], 
+            t["11:05"], t["11:30"], t["12:10"], t["12:50"]
+        ]);
+
+        if (teacherValues.length > 0) {
+            // Notice the backticks (`) used for column names with spaces and AM/PM symbols
+            const insertTeacherQuery = `
+              INSERT INTO teacher_timetable
+              (teacher_id, day_of_week, \`7:45 - 8:25 AM\`, \`8:25 - 9:05 AM\`, \`9:05 - 9:45 AM\`, \`9:45 - 10:25 AM\`, \`10:25 - 11:05 AM\`, \`11:05 - 11:30 AM\`, \`11:30 - 12:10 PM\`, \`12:10 - 12:50 PM\`, \`12:50 - 1:30 PM\`)
+              VALUES ?
+            `;
+            await new Promise((resolve, reject) => {
+              connection.query(insertTeacherQuery, [teacherValues], (err) => err ? reject(err) : resolve());
+            });
+        }
+
+        // Commit transaction
+        connection.commit((err) => {
+          if (err) throw err;
+          connection.release();
+          res.status(200).json({ message: "Master schedule and Teacher timetables saved successfully." });
+        });
+
+      } catch (error) {
+        connection.rollback(() => {
+          connection.release();
+          console.error("Transaction Error:", error);
+          res.status(500).json({ message: "Failed to insert schedules", error: error.message });
+        });
+      }
+    });
+  });
+});
+// GET: Load the master schedule back into the nested grid format
+app.get("/schedules", (req, res) => {
+  // Use a JOIN to grab the teacher's text name based on the teacher_id
+  const sql = `
+    SELECT 
+      t.section_name, 
+      t.day_of_week, 
+      t.start_time, 
+      t.class_id, 
+      t.subject, 
+      t.teacher_id, 
+      t.room_number,
+      teachers.name AS teacher_name 
+    FROM timetables t
+    LEFT JOIN teachers ON t.teacher_id = teachers.id
+  `;
+  
+  db.query(sql, (err, results) => {
+    if (err) {
+      console.error("Failed to load schedule:", err);
+      return res.status(500).json({ error: "Failed to fetch schedules" });
+    }
+
+    // Reconstruct the nested grid object for React
+    const timetable = {};
+
+    results.forEach(row => {
+      if (!timetable[row.section_name]) timetable[row.section_name] = {};
+      if (!timetable[row.section_name][row.day_of_week]) timetable[row.section_name][row.day_of_week] = {};
+      
+      timetable[row.section_name][row.day_of_week][row.start_time] = {
+        id: row.class_id,
+        subject: row.subject,
+        // Map the joined string name back to the 'teacher' property the UI expects
+        teacher: row.teacher_name || "Unassigned", 
+        teacher_id: row.teacher_id, 
+        room: row.room_number,
+        section: row.section_name,
+        color: "#3b82f6" // Fallback color for the UI cards
+      };
+    });
+
+    res.json({ timetable });
+  });
 });

@@ -42,6 +42,7 @@ interface Class {
   id: string;
   subject: string;
   teacher: string;
+  teacher_id?: number | null; // <--- ADD THIS LINE
   room: string;
   grade: string;
   section: string;
@@ -279,7 +280,7 @@ export function TimetableBuilder() {
   };
 
   // FETCH SECTIONS & FACULTY FROM DATABASE ON LOAD
-  useEffect(() => {
+useEffect(() => {
     const fetchInitialData = async () => {
       try {
         // 1. Fetch Sections
@@ -288,9 +289,11 @@ export function TimetableBuilder() {
         );
         const dataSections = await resSections.json();
 
+        let uniqueSections: string[] = [];
+
         if (Array.isArray(dataSections)) {
           let sections = dataSections.map((c: any) =>
-            c.class_name.replace("Grade ", "").trim(),
+            (c.class_name || "").replace("Grade ", "").trim(),
           );
           sections = sections.filter(
             (name: string) =>
@@ -298,17 +301,54 @@ export function TimetableBuilder() {
               !name.startsWith("12") &&
               name.includes("-"),
           );
-          const uniqueSections = Array.from(new Set(sections)).sort();
+          uniqueSections = Array.from(new Set(sections)).sort();
           setAvailableSections(uniqueSections);
+
           if (uniqueSections.length > 0) {
             setSelectedSection(uniqueSections[0]);
           }
+
+          // 2. Initialize an empty timetable skeleton for all discovered sections
+          const emptyTimetable: Record<
+            string,
+            Record<string, Record<string, Class | null>>
+          > = {};
+
+          uniqueSections.forEach((sec) => {
+            emptyTimetable[sec] = {};
+            days.forEach((day) => {
+              emptyTimetable[sec][day] = {};
+              timeSlots.forEach((slot) => {
+                emptyTimetable[sec][day][slot.time] = null;
+              });
+            });
+          });
+
+          // 3. Attempt to fetch previously saved timetable from DB (falls back to blank skeleton)
+          try {
+            const resSchedule = await fetch(`${API_BASE_URL}/schedules`);
+            if (resSchedule.ok) {
+              const scheduleData = await resSchedule.json();
+              if (scheduleData && scheduleData.timetable) {
+                // Merge saved schedule onto the empty skeleton
+                setTimetable({ ...emptyTimetable, ...scheduleData.timetable });
+              } else {
+                setTimetable(emptyTimetable);
+              }
+            } else {
+              setTimetable(emptyTimetable);
+            }
+          } catch {
+            setTimetable(emptyTimetable);
+          }
         }
 
-        // 2. Fetch Faculty List
+        // 4. Fetch Faculty List
         const resFaculty = await fetch(`${API_BASE_URL}/faculty`);
-        const dataFaculty = await resFaculty.json();
-        setFacultyList(dataFaculty);
+        if (resFaculty.ok) {
+          const dataFaculty = await resFaculty.json();
+          setFacultyList(Array.isArray(dataFaculty) ? dataFaculty : []);
+        }
       } catch (err) {
         console.error("Failed to fetch initial data:", err);
       }
@@ -328,14 +368,15 @@ export function TimetableBuilder() {
 
       // Safety check to prevent white screens!
       if (Array.isArray(data)) {
-        const formattedClasses = data.map((course: any) => ({
+        const formattedClasses: Class[] = data.map((course: any) => ({
           id: `${course.subject_name.toLowerCase().replace(/\s+/g, "-")}-${selectedSection.toLowerCase()}`,
           subject: course.subject_name,
           teacher: course.teacher_name,
+          teacher_id: course.teacher_id || null, // <--- ADD THIS LINE
           room: course.room_number,
           section: selectedSection,
           grade: category,
-          color: course.color,
+          color: course.color || "#3b82f6",
           periodsPerWeek: course.periods_per_week,
         }));
         setAvailableClasses(formattedClasses);
@@ -416,38 +457,156 @@ export function TimetableBuilder() {
     });
   };
 
-  const executeAutoGenerate = async () => {
+const executeAutoGenerate = async () => {
     setShowConfirmModal(false);
+
+    if (availableSections.length === 0) {
+      showNotification("No class sections found to schedule.", "error");
+      return;
+    }
+
     try {
-      showNotification("Crunching constraints...", "success");
+      showNotification("Building constraints for all classes...", "success");
+
+      // 1. Fetch curriculum subjects for all grade categories present in the school
+      const categories = ["6-9", "10-11", "12"];
+      const categorySubjectMap: Record<string, any[]> = {};
+
+      await Promise.all(
+        categories.map(async (cat) => {
+          try {
+            const res = await fetch(
+              `${API_BASE_URL}/curriculum-subjects?category=${cat}`
+            );
+            const data = await res.json();
+            categorySubjectMap[cat] = Array.isArray(data) ? data : [];
+          } catch (e) {
+            categorySubjectMap[cat] = [];
+          }
+        })
+      );
+
+      // 2. Build full school roster: map each section to its respective subjects
+      const schoolWideClasses: any[] = [];
+
+      availableSections.forEach((sec) => {
+        const cat = getGradeCategory(sec);
+        const subjectsForCategory = categorySubjectMap[cat] || [];
+
+        subjectsForCategory.forEach((course) => {
+          schoolWideClasses.push({
+            id: `${course.subject_name.toLowerCase().replace(/\s+/g, "-")}-${sec.toLowerCase()}`,
+            subject: String(course.subject_name || "Subject"),
+            teacher: String(course.teacher_name || "Unassigned"),
+            teacher_id: course.teacher_id || null, // <--- ADD THIS LINE
+            room: String(course.room_number || `Room-${sec}`),
+            section: sec,
+            color: String(course.color || "#3b82f6"),
+            periodsPerWeek: Number(course.periods_per_week) || 4,
+          });
+        });
+      });
+
+      if (schoolWideClasses.length === 0) {
+        showNotification(
+          "No curriculum subjects found in database to schedule.",
+          "error"
+        );
+        return;
+      }
+
+      const payload = {
+        classes: schoolWideClasses,
+        teachers: facultyList,
+        days: days,
+        timeSlots: timeSlots.map((slot) => slot.time),
+      };
+
+      // 3. Post to the Python OR-Tools solver
       const response = await fetch(`${API_BASE}/generate-schedule`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          classes: availableClasses, // Now passes dynamic classes to the Python solver!
-          days: days,
-          timeSlots: timeSlots.map((slot) => slot.time),
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await response.json();
+
+      if (!response.ok) {
+        console.error("422 Validation Detail:", data.detail);
+        showNotification(
+          `Validation error: ${JSON.stringify(data.detail)}`,
+          "error"
+        );
+        return;
+      }
+
       if (data.status === "success") {
+        // Merge or replace timetable state for all sections returned
         setTimetable(data.timetable);
         showNotification(
-          "Master schedule generated for all sections!",
-          "success",
+          `Master timetable generated for ${Object.keys(data.timetable).length} sections!`,
+          "success"
         );
       } else {
         showNotification(`Solver failed: ${data.message}`, "error");
       }
     } catch (error) {
+      console.error("Auto-generate failed:", error);
       showNotification("Failed to connect to backend server.", "error");
     }
   };
 
-  const handleSaveSchedule = () => {
-    console.log("Saving to database...", timetable);
-    showNotification("Schedule successfully saved to database!", "success");
+const handleSaveSchedule = async () => {
+    try {
+      showNotification("Saving schedule to database...", "success");
+
+      // 1. Flatten the nested timetable into database rows
+      const flattenedSchedule: any[] = [];
+      
+      Object.entries(timetable).forEach(([section, daysObj]) => {
+        Object.entries(daysObj).forEach(([day, slotsObj]) => {
+          Object.entries(slotsObj).forEach(([time, classInfo]) => {
+            if (classInfo) {
+              flattenedSchedule.push({
+                section: section,
+                day: day,
+                time_slot: time,
+                class_id: classInfo.id,
+                subject: classInfo.subject,
+                teacher_id: classInfo.teacher_id || null, // <--- This must say classInfo.teacher_id
+                room: classInfo.room
+              });
+            }
+          });
+        });
+      });
+
+      if (flattenedSchedule.length === 0) {
+        showNotification("Timetable is empty. Nothing to save.", "error");
+        return;
+      }
+
+      // 2. Send the flattened array to your Node.js API
+      const res = await fetch(`${API_BASE_URL}/schedules`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          schedules: flattenedSchedule,
+          // Optional: Send the raw nested JSON if you want to store it in a NoSQL/JSON column
+          raw_timetable: timetable 
+        }),
+      });
+
+      if (res.ok) {
+        showNotification("Schedule successfully saved to database!", "success");
+      } else {
+        const errorData = await res.json();
+        showNotification(`Failed to save: ${errorData.message || "Database error"}`, "error");
+      }
+    } catch (e) {
+      console.error("Save error:", e);
+      showNotification("Error saving schedule to server.", "error");
+    }
   };
 
   // 5. UPDATE MEMOS TO USE DYNAMIC STATE

@@ -2,7 +2,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 from ortools.sat.python import cp_model
 
 app = FastAPI()
@@ -15,67 +15,118 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+class TeacherInfo(BaseModel):
+    id: int | str
+    name: str
+    subject_specialty: Optional[str] = ""
+
 class ClassInfo(BaseModel):
     id: str
     subject: str
-    teacher: str
-    room: str
-    section: str # 👉 Changed from 'grade' to 'section'
-    color: str
+    teacher: Optional[str] = "Unassigned"
+    room: Optional[str] = "TBD"
+    section: str 
+    color: Optional[str] = "#3b82f6"
     periodsPerWeek: int
 
 class GenerateRequest(BaseModel):
     classes: List[ClassInfo]
+    teachers: List[TeacherInfo]
     days: List[str]
     timeSlots: List[str]
 
 @app.post("/generate-schedule")
 def generate_schedule(req: GenerateRequest):
-    model = cp_model.CpModel()
-    
-    assignments = {}
+    # --- 1. PRE-VALIDATION CHECKS (Robust whitespace handling) ---
     for c in req.classes:
+        is_unassigned = not c.teacher or str(c.teacher).lower().strip() in ["unassigned", "tbd", "tba", "none", ""]
+        
+        # Check if the unassigned subject actually has a matching teacher in the database
+        if is_unassigned:
+            subj = c.subject.lower().strip()
+            matches = [
+                t for t in req.teachers 
+                if subj in (t.subject_specialty or "").lower().strip() or (t.subject_specialty or "").lower().strip() in subj
+            ]
+            if not matches:
+                return {
+                    "status": "failed", 
+                    "message": f"Cannot auto-assign: No teacher found with a specialty matching '{c.subject}'. Please add a teacher for this or assign manually."
+                }
+
+    # --- 2. SOLVER LOGIC ---
+    model = cp_model.CpModel()
+    x = {}
+    y = {}
+    
+    for c in req.classes:
+        for teacher in req.teachers:
+            y[(c.id, teacher.id)] = model.NewBoolVar(f'assign_{c.id}_to_{teacher.id}')
+            for d in req.days:
+                for t in req.timeSlots:
+                    x[(c.id, teacher.id, d, t)] = model.NewBoolVar(f'slot_{c.id}_{teacher.id}_{d}_{t}')
+
+    # --- 3. TEACHER ASSIGNMENT RULES ---
+    for c in req.classes:
+        model.AddExactlyOne(y[(c.id, teacher.id)] for teacher in req.teachers)
+        
+        for teacher in req.teachers:
+            for d in req.days:
+                for t in req.timeSlots:
+                    model.AddImplication(x[(c.id, teacher.id, d, t)], y[(c.id, teacher.id)])
+
+        is_unassigned = not c.teacher or str(c.teacher).lower().strip() in ["unassigned", "tbd", "tba", "none", ""]
+        
+        for teacher in req.teachers:
+            if not is_unassigned:
+                # Force specific teacher if already assigned
+                if str(c.teacher) == str(teacher.id) or c.teacher.lower().strip() == teacher.name.lower().strip():
+                    model.Add(y[(c.id, teacher.id)] == 1)
+            else:
+                # Restrict to matching specialty
+                subj = c.subject.lower().strip()
+                spec = (teacher.subject_specialty or "").lower().strip()
+                if subj not in spec and spec not in subj:
+                    model.Add(y[(c.id, teacher.id)] == 0)
+
+    # --- 4. TIMETABLE CONSTRAINTS ---
+    for c in req.classes:
+        model.Add(sum(x[(c.id, teacher.id, d, t)] for teacher in req.teachers for d in req.days for t in req.timeSlots) == c.periodsPerWeek)
+
+    for c in req.classes:
+        for d in req.days:
+            model.Add(sum(x[(c.id, teacher.id, d, t)] for teacher in req.teachers for t in req.timeSlots) <= 2)
+
+    for teacher in req.teachers:
         for d in req.days:
             for t in req.timeSlots:
-                assignments[(c.id, d, t)] = model.NewBoolVar(f'{c.id}_{d}_{t}')
+                model.AddAtMostOne(x[(c.id, teacher.id, d, t)] for c in req.classes)
 
-    # Rule A: Exact periods per week
-    for c in req.classes:
-        model.Add(sum(assignments[(c.id, d, t)] for d in req.days for t in req.timeSlots) == c.periodsPerWeek)
-
-    # Rule B: Max 1 period of a specific subject per day (Spreads classes out)
-    for c in req.classes:
-        for d in req.days:
-            model.AddAtMostOne(assignments[(c.id, d, t)] for t in req.timeSlots)
-
-    # Rule C: A teacher can only teach one class at a time (Cross-section conflict prevention!)
     for d in req.days:
         for t in req.timeSlots:
-            teachers = set([c.teacher for c in req.classes])
-            for teacher in teachers:
-                teacher_classes = [c.id for c in req.classes if c.teacher == teacher]
-                model.AddAtMostOne(assignments[(c_id, d, t)] for c_id in teacher_classes)
-
-    # Rule D: A room can only host one class at a time
-    for d in req.days:
-        for t in req.timeSlots:
-            rooms = set([c.room for c in req.classes])
+            rooms = set([c.room for c in req.classes if c.room and c.room.lower().strip() not in ["unassigned", "tbd", "tba", "no room", ""]])
             for room in rooms:
-                room_classes = [c.id for c in req.classes if c.room == room]
-                model.AddAtMostOne(assignments[(c_id, d, t)] for c_id in room_classes)
+                room_classes = [c for c in req.classes if c.room == room]
+                model.AddAtMostOne(x[(c.id, teacher.id, d, t)] for c in room_classes for teacher in req.teachers)
 
-    # UPDATED Rule E: A SECTION (e.g., 11-A) can only take one class at a time
     for d in req.days:
         for t in req.timeSlots:
             sections = set([c.section for c in req.classes])
             for s in sections:
-                section_classes = [c.id for c in req.classes if c.section == s]
-                model.AddAtMostOne(assignments[(c_id, d, t)] for c_id in section_classes)
+                section_classes = [c for c in req.classes if c.section == s]
+                model.AddAtMostOne(x[(c.id, teacher.id, d, t)] for c in section_classes for teacher in req.teachers)
 
+    # Max Workload (Full time limit)
+    MAX_TEACHER_PERIODS = 30
+    for teacher in req.teachers:
+        model.Add(sum(x[(c.id, teacher.id, d, t)] for c in req.classes for d in req.days for t in req.timeSlots) <= MAX_TEACHER_PERIODS)
+
+    # --- 5. EXECUTE SOLVER ---
     solver = cp_model.CpSolver()
+    solver.parameters.max_time_in_seconds = 15.0 
     status = solver.Solve(model)
 
-    # Output: Structure by { Section -> Day -> Time }
+    # --- 6. OUTPUT GENERATION ---
     timetable = {}
     unique_sections = set([c.section for c in req.classes])
     
@@ -84,17 +135,26 @@ def generate_schedule(req: GenerateRequest):
     
     if status in [cp_model.OPTIMAL, cp_model.FEASIBLE]:
         class_lookup = {c.id: c for c in req.classes}
+        teacher_lookup = {str(t.id): t for t in req.teachers}
+        
         for c in req.classes:
-            for d in req.days:
-                for t in req.timeSlots:
-                    if solver.Value(assignments[(c.id, d, t)]):
-                        timetable[c.section][d][t] = dict(class_lookup[c.id])
-                        
+            for teacher in req.teachers:
+                for d in req.days:
+                    for t in req.timeSlots:
+                        if solver.Value(x[(c.id, teacher.id, d, t)]):
+                            assigned_class = dict(class_lookup[c.id])
+                            
+                            # Give the frontend the name for the UI...
+                            assigned_class['teacher'] = teacher_lookup[str(teacher.id)].name
+                            
+                            # ... AND explicitly attach the teacher_id for the Database!
+                            assigned_class['teacher_id'] = int(teacher.id)
+                            
+                            timetable[c.section][d][t] = assigned_class
+                            
         return {"status": "success", "timetable": timetable}
     else:
-        return {"status": "failed", "message": "Could not find a valid schedule with these constraints."}
-
+        return {"status": "failed", "message": "Constraint overlap. Workload limits exceeded or impossible room requirements."}
+   
 if __name__ == "__main__":
     uvicorn.run("server:app", host="0.0.0.0", port=8000, reload=True)
-    
-# run command: uvicorn server:app --reload
