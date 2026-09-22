@@ -56,6 +56,12 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
             path: "/teacher-dash",
             icon: <ClipboardList className="w-4 h-4 mr-2" />,
           },
+          {
+            id: "ReliefAllocation",
+            name: "Relief Allocation",
+            path: "/relief",
+            icon: <ClipboardList className="w-4 h-4 mr-2" />,
+          },
         ];
       case "teacherDash":
         return [

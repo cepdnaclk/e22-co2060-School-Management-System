@@ -17,6 +17,7 @@ import { TeacherDashboard } from "@/app/components/TeacherDashboard";
 import { AdminUserManagement } from "@/app/components/AdminUserManagement";
 import { ManageAccounts } from "@/app/components/ManageAccounts";
 import { LeaveForm } from "@/app/components/LeaveForm";
+import ReliefAllocation from "@/app/components/ReliefAllocation";
 import { StudentMarkEntry } from "@/app/components/StudentMarksEnter";
 
 
@@ -39,13 +40,14 @@ export default function App() {
   }, [user]);
 
   const handleLogin = (role: string) => {
+    console.log("Logged-in role:", role);
     setUser({ isLoggedIn: true, role });
     // Navigate to default page based on role immediately after login
     if (role === "principal") navigate("/principal");
     else if (role === "homeroom") navigate("/homeroom");
     else if (role === "admin") navigate("/admin");
     else if (role === "student") navigate("/student");
-    else navigate("/homeroom");
+    // else navigate("/homeroom");
   };
 
   const handleLogout = () => {
@@ -71,7 +73,20 @@ export default function App() {
         {/* 2. DEFINE ROUTES (No BrowserRouter wrapper needed here) */}
         <Routes>
           {/* Default Route */}
-          <Route path="/" element={<Navigate to="/homeroom" replace />} />
+          <Route 
+              path="/" 
+              element={
+                <Navigate 
+                  to={
+                    user.role === "principal" ? "/principal" :
+                    user.role === "admin" ? "/admin" :
+                    user.role === "student" ? "/student" :
+                    "/homeroom" // Default fallback for teachers/homeroom
+                  } 
+                  replace 
+                />
+              } 
+            />
 
           {/* Core Routes */}
 
@@ -83,6 +98,7 @@ export default function App() {
           <Route path="/grading" element={<StudentMarkEntry />} />
           <Route path="/accounts" element={<ManageAccounts />} />
           <Route path="/leave" element={<LeaveForm />} />
+          <Route path="/relief" element={<ReliefAllocation />} />
 
           {/* Dynamic Route for Student Performance */}
           {/* 1. Default Route (No ID) - Redirects to Class 1 or shows a "Select Class" screen */}

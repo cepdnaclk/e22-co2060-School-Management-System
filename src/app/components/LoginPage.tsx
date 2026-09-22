@@ -45,11 +45,11 @@ export function LoginPage({ onLogin }) {
             if (data.role === 'principal') {
                 onLogin('principal'); 
             } else if (data.role === 'teacher') {
-                onLogin('teacherDash'); // 'teacherDash' වෙනුවට කෙලින්ම 'teacher' යවනවා
+                onLogin('teacherDash'); // 'teacherDash'
             } else if (data.role === 'admin') {
                 onLogin('admin'); 
             } else if (data.role === 'student') {
-                onLogin('student'); // Student කෙනෙක් ආවොත් එයාටත් යන්න දෙනවා
+                onLogin('student'); // Student 
             } else {
                 setError("Unknown user role detected.");
             }
