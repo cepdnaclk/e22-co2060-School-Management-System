@@ -38,7 +38,7 @@ CREATE TABLE `teacher_timetable` (
   PRIMARY KEY (`id`),
   KEY `fk_teacher_timetable_teacher` (`teacher_id`),
   CONSTRAINT `fk_teacher_timetable_teacher` FOREIGN KEY (`teacher_id`) REFERENCES `teachers` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=46 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -47,7 +47,7 @@ CREATE TABLE `teacher_timetable` (
 
 LOCK TABLES `teacher_timetable` WRITE;
 /*!40000 ALTER TABLE `teacher_timetable` DISABLE KEYS */;
-INSERT INTO `teacher_timetable` VALUES (31,16,'Monday','Free','11 - A','Free','10-B','11 - A','Interval','Free','Free','10-B'),(32,19,'Monday','Free','10-A','Free','11 - A','10-B','10-B','Free','11 - A','Free'),(33,10,'Monday','Free','Free','Free','Free','10-A','Interval','11 - A','Free','Free'),(34,19,'Tuesday','11 - A','Free','Free','10-B','Free','Interval','10-B','Free','Free'),(35,16,'Tuesday','10-A','Free','11 - A','Free','Free','10-B','11 - A','10-A','10-B'),(36,10,'Tuesday','10-B','10-A','10-B','Free','Free','11 - A','Free','11 - A','Free'),(37,16,'Wednesday','11 - A','11 - A','Free','Free','Free','10-B','Free','Free','10-B'),(38,10,'Wednesday','Free','10-A','10-A','10-B','10-B','11 - A','11 - A','Free','Free'),(39,19,'Thursday','Free','10-B','10-A','11 - A','Free','11 - A','Free','Free','Free'),(40,10,'Friday','Free','Free','Free','Free','11 - A','Interval','Free','Free','Free'),(41,19,'Friday','10-A','Free','Free','10-A','Free','Interval','Free','Free','11 - A'),(42,19,'Wednesday','10-B','Free','Free','10-A','Free','Interval','Free','Free','10-A'),(43,10,'Thursday','10-A','10-A','10-B','Free','Free','Interval','Free','Free','10-B'),(44,16,'Thursday','Free','Free','Free','10-A','Free','Interval','Free','10-A','Free'),(45,16,'Friday','Free','Free','10-A','Free','Free','10-A','Free','Free','Free');
+INSERT INTO `teacher_timetable` VALUES (31,16,'Monday','Free','11 - A','Free','10-B','11 - A','Interval','Free','Free','10-B'),(32,19,'Monday','Free','10-A','Free','11 - A','10-B','10-B','Free','11 - A','Free'),(33,10,'Monday','Free','Free','Free','Free','10-A','Interval','11 - A','Free','Free'),(34,19,'Tuesday','11 - A','Free','Free','10-B','Free','Interval','10-B','Free','Free'),(35,16,'Tuesday','10-A','Free','11 - A','Free','Free','10-B','11 - A','10-A','10-B'),(36,10,'Tuesday','10-B','10-A','10-B','Free','Free','11 - A','Free','11 - A','Free'),(37,16,'Wednesday','11 - A','11 - A','Free','Free','Free','10-B','Free','Free','10-B'),(38,10,'Wednesday','Free','On Leave','On Leave','On Leave','On Leave','On Leave','On Leave','Free','Free'),(39,19,'Thursday','Free','10-B','10-A','11 - A','Free','11 - A','Free','Free','Free'),(40,10,'Friday','Free','Free','Free','Free','11 - A','Interval','Free','Free','Free'),(41,19,'Friday','10-A','Free','Free','10-A','Free','Interval','Free','Free','11 - A'),(42,19,'Wednesday','10-B','Free','Free','10-A','Free','Interval','Free','Free','10-A'),(43,10,'Thursday','10-A','10-A','10-B','Free','Free','Interval','Free','Free','10-B'),(44,16,'Thursday','Free','Free','Free','10-A','Free','Interval','Free','10-A','Free'),(45,16,'Friday','Free','Free','10-A','Free','Free','10-A','Free','Free','Free'),(46,12,'Wednesday','Free','Relief: 10-A','Relief: 10-A','Relief: 10-B','Relief: 10-B','Relief: 11 - A','Relief: 11 - A','Free','Free');
 /*!40000 ALTER TABLE `teacher_timetable` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -60,4 +60,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-09-22 15:27:12
+-- Dump completed on 2026-09-22 19:43:07

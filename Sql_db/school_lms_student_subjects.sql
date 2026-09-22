@@ -25,12 +25,14 @@ DROP TABLE IF EXISTS `student_subjects`;
 CREATE TABLE `student_subjects` (
   `id` int NOT NULL AUTO_INCREMENT,
   `student_id` int DEFAULT NULL,
-  `subject` varchar(50) DEFAULT NULL,
   `score` int DEFAULT NULL,
+  `subject_id` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `student_id` (`student_id`),
+  KEY `fk_student_marks_subject` (`subject_id`),
+  CONSTRAINT `fk_student_marks_subject` FOREIGN KEY (`subject_id`) REFERENCES `curriculum_subjects` (`id`) ON DELETE CASCADE,
   CONSTRAINT `student_subjects_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -39,7 +41,7 @@ CREATE TABLE `student_subjects` (
 
 LOCK TABLES `student_subjects` WRITE;
 /*!40000 ALTER TABLE `student_subjects` DISABLE KEYS */;
-INSERT INTO `student_subjects` VALUES (1,1,'Math',85),(2,1,'Science',92),(3,1,'English',78),(4,1,'History',88),(5,1,'Art',95),(6,1,'PE',82);
+INSERT INTO `student_subjects` VALUES (1,1,85,1),(2,1,92,2),(3,1,78,6),(4,2,90,1),(5,2,88,2),(6,2,95,6),(7,3,65,1),(8,3,70,2),(9,3,72,6),(10,4,70,3),(11,4,80,2),(12,4,60,4),(13,4,80,5),(14,4,50,6);
 /*!40000 ALTER TABLE `student_subjects` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -52,4 +54,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-09-22 15:27:12
+-- Dump completed on 2026-09-22 19:43:06

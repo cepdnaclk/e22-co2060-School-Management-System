@@ -36,7 +36,7 @@ CREATE TABLE `leave_requests` (
   KEY `approved_by` (`approved_by`),
   CONSTRAINT `leave_requests_ibfk_1` FOREIGN KEY (`teacher_id`) REFERENCES `teachers` (`id`),
   CONSTRAINT `leave_requests_ibfk_2` FOREIGN KEY (`approved_by`) REFERENCES `teachers` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -45,7 +45,7 @@ CREATE TABLE `leave_requests` (
 
 LOCK TABLES `leave_requests` WRITE;
 /*!40000 ALTER TABLE `leave_requests` DISABLE KEYS */;
-INSERT INTO `leave_requests` VALUES (1,9,'casual','2026-07-10','have a fever','pending','2026-07-09 16:45:17',NULL),(2,9,'working','2026-07-23','justs','pending','2026-07-22 04:00:19',NULL),(3,9,'sick','2026-07-24','sdsds','approved','2026-07-22 07:30:51',NULL);
+INSERT INTO `leave_requests` VALUES (1,9,'casual','2026-07-10','have a fever','pending','2026-07-09 16:45:17',NULL),(2,9,'working','2026-07-23','justs','pending','2026-07-22 04:00:19',NULL),(3,9,'sick','2026-07-24','sdsds','approved','2026-07-22 07:30:51',NULL),(4,10,'sick','2026-09-23','not feeling it','approved','2026-09-22 11:17:39',NULL);
 /*!40000 ALTER TABLE `leave_requests` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -58,4 +58,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-09-22 15:27:12
+-- Dump completed on 2026-09-22 19:43:06
