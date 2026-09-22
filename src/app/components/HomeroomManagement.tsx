@@ -33,7 +33,11 @@ export function HomeroomManagement() {
   const [currentDate, setCurrentDate] = useState(new Date().toISOString().split('T')[0]);
   const displayDate = new Date(currentDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   // const { currentClass } = useParams();
-  const currentClass = "Grade 10-A"; 
+  const { classId } = useParams();
+
+  // This grabs "11-A" from the URL and formats it.
+  // If no ID is in the URL, it falls back to 10-A.
+  const currentClass = classId ? `Grade ${classId}` : "Grade 10-A";
 
   // 1. Fetch Data on Load
   useEffect(() => {
@@ -43,12 +47,40 @@ export function HomeroomManagement() {
 
   const fetchData = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/homeroom/${encodeURIComponent(currentClass)}?date=${currentDate}`);
+      setLoading(true);
+      const res = await fetch(`${API_BASE_URL}/classes/with-students`);
       const data = await res.json();
-      setStudentList(data);
+
+      if (Array.isArray(data)) {
+        // THE FIX: Remove all spaces and uppercase letters before comparing!
+        const currentBucket = data.find((b: any) => {
+          if (!b.class_name) return false;
+
+          const cleanDbName = b.class_name.replace(/\s/g, "").toLowerCase();
+          const cleanTargetName = currentClass.replace(/\s/g, "").toLowerCase();
+
+          return cleanDbName === cleanTargetName;
+        });
+
+        if (currentBucket && currentBucket.students) {
+          const formattedStudents = currentBucket.students.map(
+            (student: any) => ({
+              id: student.id,
+              name: student.name,
+              today_status: null,
+              attendance_rate: 100,
+              absence_count: 0,
+            }),
+          );
+          setStudentList(formattedStudents);
+        } else {
+          setStudentList([]);
+        }
+      }
       setLoading(false);
     } catch (err) {
-      console.error(err);
+      console.error("Failed to fetch students:", err);
+      setLoading(false);
     }
   };
 
