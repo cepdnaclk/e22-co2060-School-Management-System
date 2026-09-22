@@ -1,3 +1,4 @@
+tsx
 import { useState, useEffect, useRef, useCallback } from "react";
 import { API_BASE_URL } from "../../apiConfig";
 import * as XLSX from "xlsx";
@@ -114,22 +115,14 @@ const normalizeStatus = (val: string): string => {
   return "active";
 };
 
-// Converts raw Excel class values like "10A", "10-A", "Grade 10A", "10", "Grade 10" → "Grade X"
-// Backend DB ENUM only accepts "Grade 5", "Grade 6", ... "Grade 12" (no section letter).
 const normalizeClass = (val: string): string => {
   const raw = (val || "").toString().trim();
   if (!raw) return "Grade 10";
-
-  // Strip leading "Grade" / "grade" / "GRADE" with optional space or hyphen
   const withoutGrade = raw.replace(/^grade[\s-]*/i, "").trim();
-
-  // Match patterns like "10A", "10-A", "10 A", "10" — extract just the number
   const match = withoutGrade.match(/^(\d+)/);
   if (match) {
     return `Grade ${match[1]}`;
   }
-
-  // Fallback: return as-is (already "Grade 10" etc.)
   return raw;
 };
 
@@ -138,9 +131,10 @@ interface ExcelUploadModalProps {
   onClose: () => void;
   onSuccess: () => void;
   apiBase: string;
+  existingRecords: Student[]; // Passed in to check for duplicates
 }
 
-function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps) {
+function ExcelUploadModal({ onClose, onSuccess, apiBase, existingRecords }: ExcelUploadModalProps) {
   const [step, setStep] = useState<"drop" | "preview" | "uploading" | "done">("drop");
   const [isDragging, setIsDragging] = useState(false);
   const [previewData, setPreviewData] = useState<PreviewStudent[]>([]);
@@ -161,6 +155,10 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
         const worksheet = workbook.Sheets[sheetName];
         const jsonData: Record<string, unknown>[] = XLSX.utils.sheet_to_json(worksheet);
 
+        // Sets to track duplicates WITHIN the currently uploaded file
+        const seenEmails = new Set<string>();
+        const seenNames = new Set<string>();
+
         const parsed: PreviewStudent[] = jsonData.map((row) => {
           const name = String(row.name || row.Name || row.NAME || "").trim();
           const email = String(row.email || row.Email || row.EMAIL || "").trim();
@@ -175,13 +173,43 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
             String(row.status || row.Status || row.STATUS || "active")
           );
 
-          const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-          const valid = name.length > 0 && emailValid;
           const errors: string[] = [];
-          if (!name) errors.push("Name missing");
-          if (!emailValid) errors.push("Invalid email");
 
-          return { name, email, enrolledClass, status, _valid: valid, _error: errors.join(", ") || undefined };
+          // 1. Check Name
+          if (!name) {
+            errors.push("Name missing");
+          } else {
+            const nameLower = name.toLowerCase();
+            const existsInDB = existingRecords.some((r) => r.name.toLowerCase() === nameLower);
+            
+            if (existsInDB) errors.push("Name already exists in system");
+            else if (seenNames.has(nameLower)) errors.push("Duplicate name in this file");
+            
+            seenNames.add(nameLower);
+          }
+
+          // 2. Check Email
+          if (!email) {
+            errors.push("Email missing");
+          } else {
+            const emailLower = email.toLowerCase();
+            const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLower);
+            
+            if (!emailValid) {
+              errors.push("Invalid email format");
+            } else {
+              const existsInDB = existingRecords.some((r) => r.email.toLowerCase() === emailLower);
+              
+              if (existsInDB) errors.push("Email already registered");
+              else if (seenEmails.has(emailLower)) errors.push("Duplicate email in this file");
+              
+              seenEmails.add(emailLower);
+            }
+          }
+
+          const valid = errors.length === 0;
+
+          return { name, email, enrolledClass, status, _valid: valid, _error: errors.join(" | ") || undefined };
         });
 
         setPreviewData(parsed);
@@ -191,7 +219,7 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
       }
     };
     reader.readAsArrayBuffer(file);
-  }, []);
+  }, [existingRecords]); // added existingRecords as dependency
 
   const onDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
   const onDragLeave = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); };
@@ -251,7 +279,7 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors">
+          <button onClick={onClose} className="h-8 w-8 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -300,7 +328,7 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
               <a
                 href="/student_template.xlsx"
                 download="student_template.xlsx"
-                className="w-full flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-medium py-2.5 transition-colors"
+                className="w-full flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-sm font-medium py-2.5 transition-colors"
                 onClick={(e) => e.stopPropagation()}
               >
                 <FileSpreadsheet className="h-4 w-4" />
@@ -380,7 +408,9 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
                           ) : (
                             <div className="flex flex-col items-center gap-0.5">
                               <AlertCircle className="h-4 w-4 text-red-400 mx-auto" />
-                              <span className="text-[10px] text-red-400">{row._error}</span>
+                              <span className="text-[10px] text-red-500 font-semibold leading-tight max-w-[120px]">
+                                {row._error}
+                              </span>
                             </div>
                           )}
                         </td>
@@ -453,16 +483,16 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
           {step === "drop" && (
             <>
               <div />
-              <Button variant="outline" onClick={onClose} className="text-gray-600">Cancel</Button>
+              <Button variant="outline" onClick={onClose} className="text-gray-600 rounded-full">Cancel</Button>
             </>
           )}
           {step === "preview" && (
             <>
-              <Button variant="outline" onClick={() => { setStep("drop"); setPreviewData([]); }} className="text-gray-600">
+              <Button variant="outline" onClick={() => { setStep("drop"); setPreviewData([]); }} className="text-gray-600 rounded-full">
                 ← Back
               </Button>
-              <Button onClick={handleUpload} disabled={validRows.length === 0} className="bg-blue-600 hover:bg-blue-700 text-white min-w-[180px]">
-                <Upload className="h-4 w-4 mr-2" />
+              <Button onClick={handleUpload} disabled={validRows.length === 0} className="bg-blue-600 hover:bg-blue-700 text-white min-w-[180px] rounded-full">
+                <Upload className="h-4 w-4 mr-2 text-white" />
                 Import {validRows.length} Student{validRows.length !== 1 ? "s" : ""}
               </Button>
             </>
@@ -470,14 +500,14 @@ function ExcelUploadModal({ onClose, onSuccess, apiBase }: ExcelUploadModalProps
           {step === "uploading" && (
             <>
               <div />
-              <Button disabled className="min-w-[160px] opacity-60 cursor-not-allowed">Uploading…</Button>
+              <Button disabled className="min-w-[160px] opacity-60 cursor-not-allowed rounded-full">Uploading…</Button>
             </>
           )}
           {step === "done" && (
             <>
               <div />
-              <Button onClick={() => { onSuccess(); onClose(); }} className="bg-green-600 hover:bg-green-700 text-white min-w-[160px]">
-                <CheckCircle2 className="h-4 w-4 mr-2" />
+              <Button onClick={() => { onSuccess(); onClose(); }} className="bg-green-600 hover:bg-green-700 text-white min-w-[160px] rounded-full">
+                <CheckCircle2 className="h-4 w-4 mr-2 text-white" />
                 Done
               </Button>
             </>
@@ -627,6 +657,7 @@ export function AdminUserManagement() {
                   <Button
                     type="button"
                     variant="ghost"
+                    className="rounded-full"
                     onClick={() => {
                       setIsFormOpen(false);
                       setEditingId(null);
@@ -635,7 +666,7 @@ export function AdminUserManagement() {
                   >
                     Cancel
                   </Button>
-                  <Button type="submit" className="bg-green-600 hover:bg-green-700 min-w-[150px]">
+                  <Button type="submit" className="bg-green-600 hover:bg-green-700 min-w-[150px] rounded-full">
                     {editingId ? "Update Student" : "Save Student"}
                   </Button>
                 </div>
@@ -658,13 +689,13 @@ export function AdminUserManagement() {
                     placeholder="Search students…"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10"
+                    className="pl-10 rounded-full"
                   />
                 </div>
 
                 {/* Grade Filter */}
                 <Select value={gradeFilter} onValueChange={setGradeFilter}>
-                  <SelectTrigger className="w-[150px]">
+                  <SelectTrigger className="w-[150px] rounded-full">
                     <Filter className="h-4 w-4 mr-2" />
                     <SelectValue placeholder="Grade Filter" />
                   </SelectTrigger>
@@ -680,18 +711,18 @@ export function AdminUserManagement() {
                 <Button
                   onClick={() => setIsUploadModalOpen(true)}
                   variant="outline"
-                  className="border-blue-300 text-blue-700 hover:bg-blue-50 hover:border-blue-400 min-w-[170px]"
+                  className="border-blue-300 text-blue-700 hover:bg-blue-50 hover:border-blue-400 min-w-[170px] rounded-full"
                 >
-                  <FileSpreadsheet className="h-4 w-4 mr-2" />
+                  <FileSpreadsheet className="h-4 w-4 mr-2 text-blue-700" />
                   Import from Excel
                 </Button>
 
                 {/* Add User Button */}
                 <Button
                   onClick={() => { setIsFormOpen(!isFormOpen); setEditingId(null); }}
-                  className="bg-blue-600 hover:bg-blue-700 text-white min-w-[130px]"
+                  className="bg-blue-600 hover:bg-blue-700 text-white min-w-[130px] rounded-full"
                 >
-                  <UserPlus className="h-4 w-4 mr-2" />
+                  <UserPlus className="h-4 w-4 mr-2 text-white" />
                   {isFormOpen ? "Close Form" : "Add User"}
                 </Button>
               </div>
@@ -736,12 +767,12 @@ export function AdminUserManagement() {
                               <span>Edit</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem className="cursor-pointer px-2 py-1.5 hover:bg-gray-50 flex items-center gap-2">
-                              <Mail className="h-4 w-4 text-gray-600" />
+                              <Mail className="h-4 w-4 text-yellow-600" />
                               <span>Email</span>
                             </DropdownMenuItem>
                             <div className="h-px bg-gray-100 my-1" />
                             <DropdownMenuItem onClick={() => confirmDelete(record.id!)} className="text-red-600 cursor-pointer px-2 py-1.5 hover:bg-red-50 flex items-center gap-2">
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-4 w-4 text-red-600" />
                               <span>Delete</span>
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -764,8 +795,8 @@ export function AdminUserManagement() {
                 Showing {filteredRecords.length} of {records.length} students
               </div>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled>Previous</Button>
-                <Button variant="outline" size="sm">Next</Button>
+                <Button variant="outline" size="sm" disabled className="rounded-full">Previous</Button>
+                <Button variant="outline" size="sm" className="rounded-full">Next</Button>
               </div>
             </div>
           </CardContent>
@@ -795,12 +826,13 @@ export function AdminUserManagement() {
           onClose={() => setIsUploadModalOpen(false)}
           onSuccess={fetchStudents}
           apiBase={API_BASE_URL}
+          existingRecords={records}
         />
       )}
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent className="bg-white">
+        <AlertDialogContent className="bg-white rounded-xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -808,8 +840,8 @@ export function AdminUserManagement() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setDeleteId(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={executeDelete} className="bg-red-600 hover:bg-red-700 text-white">
+            <AlertDialogCancel onClick={() => setDeleteId(null)} className="rounded-full">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={executeDelete} className="bg-red-600 hover:bg-red-700 text-white rounded-full">
               Delete Record
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -818,3 +850,4 @@ export function AdminUserManagement() {
     </div>
   );
 }
+
