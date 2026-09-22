@@ -1,8 +1,6 @@
-CREATE DATABASE  IF NOT EXISTS `school_lms` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci */ /*!80016 DEFAULT ENCRYPTION='N' */;
-USE `school_lms`;
 -- MySQL dump 10.13  Distrib 8.0.44, for Win64 (x86_64)
 --
--- Host: localhost    Database: school_lms
+-- Host: 127.0.0.1    Database: school_lms
 -- ------------------------------------------------------
 -- Server version	8.0.44
 
@@ -53,4 +51,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-09-16 18:38:17
+-- Dump completed on 2026-09-22 15:27:11

@@ -1,8 +1,6 @@
-CREATE DATABASE  IF NOT EXISTS `school_lms` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci */ /*!80016 DEFAULT ENCRYPTION='N' */;
-USE `school_lms`;
 -- MySQL dump 10.13  Distrib 8.0.44, for Win64 (x86_64)
 --
--- Host: localhost    Database: school_lms
+-- Host: 127.0.0.1    Database: school_lms
 -- ------------------------------------------------------
 -- Server version	8.0.44
 
@@ -38,7 +36,7 @@ CREATE TABLE `leave_requests` (
   KEY `approved_by` (`approved_by`),
   CONSTRAINT `leave_requests_ibfk_1` FOREIGN KEY (`teacher_id`) REFERENCES `teachers` (`id`),
   CONSTRAINT `leave_requests_ibfk_2` FOREIGN KEY (`approved_by`) REFERENCES `teachers` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -47,7 +45,7 @@ CREATE TABLE `leave_requests` (
 
 LOCK TABLES `leave_requests` WRITE;
 /*!40000 ALTER TABLE `leave_requests` DISABLE KEYS */;
-INSERT INTO `leave_requests` VALUES (1,9,'sick','2026-05-07','adsad asd','approved','2026-05-02 16:17:11',NULL),(2,9,'casual','2026-05-15','adswdasd asdawdad','pending','2026-05-02 16:17:26',NULL);
+INSERT INTO `leave_requests` VALUES (1,9,'casual','2026-07-10','have a fever','pending','2026-07-09 16:45:17',NULL),(2,9,'working','2026-07-23','justs','pending','2026-07-22 04:00:19',NULL),(3,9,'sick','2026-07-24','sdsds','approved','2026-07-22 07:30:51',NULL);
 /*!40000 ALTER TABLE `leave_requests` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -60,4 +58,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-09-16 18:38:18
+-- Dump completed on 2026-09-22 15:27:12
