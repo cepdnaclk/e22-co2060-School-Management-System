@@ -514,7 +514,7 @@ export function TeacherDashboard() {
           </div>
 
           {/* Quick Actions & Announcements Row */}
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6">
 
             {/* Announcements */}
             <Card className="border border-gray-200 shadow-md">

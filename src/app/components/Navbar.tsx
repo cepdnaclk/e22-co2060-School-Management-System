@@ -50,12 +50,12 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
           //   path: "/analytics",
           //   icon: <BarChart2 className="w-4 h-4 mr-2" />,
           // },
-          {
-            id: "TimeTable",
-            name: "Time Table",
-            path: "/teacher-dash",
-            icon: <ClipboardList className="w-4 h-4 mr-2" />,
-          },
+          // {
+          //   id: "TimeTable",
+          //   name: "Time Table",
+          //   path: "/teacher-dash",
+          //   icon: <ClipboardList className="w-4 h-4 mr-2" />,
+          // },
           {
             id: "ReliefAllocation",
             name: "Relief Allocation",

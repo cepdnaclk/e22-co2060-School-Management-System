@@ -675,6 +675,106 @@ app.get("/students/:id/performance", (req, res) => {
   });
 });
 
+
+
+
+
+
+
+
+
+// POST: Save or update student marks (Homeroom Teachers Only)
+app.post("/api/student-marks", async (req, res) => {
+  const { teacher_id, student_id, marks } = req.body; 
+
+  if (!teacher_id || !student_id || !marks) {
+    return res.status(400).json({ message: "Missing required data." });
+  }
+
+  try {
+    const verifyQuery = `
+      SELECT c.homeroom_teacher_id 
+      FROM students s
+      JOIN classes c ON s.enrolled_class = c.class_name
+      WHERE s.id = ?
+    `;
+
+    db.query(verifyQuery, [student_id], (err, results) => {
+      if (err) return res.status(500).json({ error: "Database error during verification." });
+      
+      if (results.length === 0) {
+        return res.status(404).json({ error: "Student or class not found." });
+      }
+
+      if (parseInt(teacher_id) !== results[0].homeroom_teacher_id) {
+        return res.status(403).json({ 
+          error: "Unauthorized: Only the homeroom teacher can update marks." 
+        });
+      }
+
+      // Updated standard MySQL syntax for bulk insert/update
+      const insertQuery = `
+        INSERT INTO student_subjects (student_id, subject_id, score) 
+        VALUES ?
+        ON DUPLICATE KEY UPDATE score = VALUES(score)
+      `;
+
+      const values = marks.map(mark => [student_id, mark.subject_id, mark.score]);
+
+      db.query(insertQuery, [values], (insertErr) => {
+        if (insertErr) {
+          console.error("MySQL Insert Error:", insertErr); // Will print exact issue to your backend terminal
+          return res.status(500).json({ error: "Failed to save marks." });
+        }
+        
+        res.status(200).json({ message: "Marks successfully updated." });
+      });
+    });
+
+  } catch (error) {
+    console.error("Save Marks Error:", error);
+    res.status(500).json({ error: "Internal server error." });
+  }
+});
+
+// GET: Fetch students and their marks for a specific homeroom teacher
+app.get("/api/homeroom/:teacher_id/students", (req, res) => {
+  const teacherId = req.params.teacher_id;
+
+  const sql = `
+    SELECT 
+      s.id, s.name, s.enrolled_class as class_name,
+      sm.score, sub.subject_name
+    FROM students s
+    JOIN classes c ON s.enrolled_class = c.class_name
+    LEFT JOIN student_subjects sm ON s.id = sm.student_id
+    LEFT JOIN curriculum_subjects sub ON sm.subject_id = sub.id  -- Fixed table name here
+    WHERE c.homeroom_teacher_id = ? AND s.status = 'active'
+  `;
+
+  db.query(sql, [teacherId], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    res.status(200).json(results);
+  });
+});
+
+app.get("/api/subjects", (req, res) => {
+  const sql = "SELECT id, subject_name FROM curriculum_subjects";
+  
+  db.query(sql, (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error fetching subjects" });
+    res.status(200).json(results);
+  });
+});
+
+
+
+
+
+
+
+
+
 // --- STUDENT PLACEMENT ENDPOINT ---
 app.post("/students/placement/finalize", (req, res) => {
   const { placements } = req.body; // Expects array: [{ studentId, className }, ...]
