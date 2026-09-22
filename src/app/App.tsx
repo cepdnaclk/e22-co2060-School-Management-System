@@ -71,7 +71,22 @@ export default function App() {
         {/* 2. DEFINE ROUTES (No BrowserRouter wrapper needed here) */}
         <Routes>
           {/* Default Route */}
-          <Route path="/" element={<Navigate to="/homeroom" replace />} />
+          <Route
+            path="/"
+            element={
+              user.role === "principal" ? (
+                <Navigate to="/principal" replace />
+              ) : user.role === "admin" ? (
+                <Navigate to="/admin" replace />
+              ) : user.role === "student" ? (
+                <Navigate to="/student" replace />
+              ) : user.role === "teacherDash" ? (
+                <Navigate to="/teacher-dash" replace />
+              ) : (
+                <Navigate to="/homeroom" replace />
+              )
+            }
+          />
 
           {/* Core Routes */}
 
