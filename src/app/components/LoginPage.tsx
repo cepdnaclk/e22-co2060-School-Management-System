@@ -35,24 +35,23 @@ export function LoginPage({ onLogin }) {
 
         // 2. Check Server Response
         if (response.ok && data.status === "Success") {
-            // Save user info
-            localStorage.setItem('userRole', data.role);
-            localStorage.setItem("loggedInUserId", data.id);
-            localStorage.setItem('userName', data.name);
+          // Save user info
+          localStorage.setItem("userRole", data.role);
+          localStorage.setItem("loggedInUserId", data.id);
+          localStorage.setItem("userName", data.name);
 
-            // 3. Navigate based on Role
-
-            if (data.role === 'principal') {
-                onLogin('principal'); 
-            } else if (data.role === 'teacher') {
-                onLogin('teacherDash'); // 'teacherDash'
-            } else if (data.role === 'admin') {
-                onLogin('admin'); 
-            } else if (data.role === 'student') {
-                onLogin('student'); // Student 
-            } else {
-                setError("Unknown user role detected.");
-            }
+          // 3. Navigate based on Role (Now passing the email!)
+          if (data.role === "principal") {
+            onLogin("principal", email);
+          } else if (data.role === "teacher") {
+            onLogin("teacherDash", email);
+          } else if (data.role === "admin") {
+            onLogin("admin", email);
+          } else if (data.role === "student") {
+            onLogin("student", email);
+          } else {
+            setError("Unknown user role detected.");
+          }
         } else {
             // Login Failed (Show error on screen)
             setError(data.message || "Invalid email or password");

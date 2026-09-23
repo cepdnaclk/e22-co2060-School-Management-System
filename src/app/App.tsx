@@ -20,7 +20,6 @@ import { LeaveForm } from "@/app/components/LeaveForm";
 import ReliefAllocation from "@/app/components/ReliefAllocation";
 import { StudentMarkEntry } from "@/app/components/StudentMarksEnter";
 
-
 export default function App() {
   const navigate = useNavigate(); // Now we can use this hook in App too!
   const location = useLocation();
@@ -29,19 +28,20 @@ export default function App() {
   const [user, setUser] = useState<{
     isLoggedIn: boolean;
     role: string | null;
+    email: string | null; // <-- NEW
   }>(() => {
-    // Optional: Persist login across refreshes
     const saved = localStorage.getItem("user");
-    return saved ? JSON.parse(saved) : { isLoggedIn: false, role: null };
+    return saved
+      ? JSON.parse(saved)
+      : { isLoggedIn: false, role: null, email: null };
   });
 
   useEffect(() => {
     localStorage.setItem("user", JSON.stringify(user));
   }, [user]);
 
-  const handleLogin = (role: string) => {
-    console.log("Logged-in role:", role);
-    setUser({ isLoggedIn: true, role });
+  const handleLogin = (role: string, email?: string) => {
+    setUser({ isLoggedIn: true, role, email: email || null });
     // Navigate to default page based on role immediately after login
     if (role === "principal") navigate("/principal");
     else if (role === "homeroom") navigate("/homeroom");
@@ -51,7 +51,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    setUser({ isLoggedIn: false, role: null });
+    setUser({ isLoggedIn: false, role: null, email: null });
     navigate("/"); // Send back to login
   };
 

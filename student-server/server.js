@@ -1664,3 +1664,18 @@ const transporter = nodemailer.createTransport({
     pass: "hdraskmsrbtqemal"                  // 16-character Google App Password
   }
 });
+
+app.get("/timetable/:classId", (req, res) => {
+  const classId = req.params.classId;
+
+  // Updated to match your exact DB schema
+  const sql = "SELECT * FROM timetables WHERE section_name = ?";
+
+  db.query(sql, [classId], (err, result) => {
+    if (err) {
+      console.error("Database error fetching timetable:", err);
+      return res.status(500).json({ error: "Database error" });
+    }
+    return res.json(result);
+  });
+});

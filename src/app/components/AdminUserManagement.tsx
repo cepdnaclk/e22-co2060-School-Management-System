@@ -101,6 +101,7 @@ export function AdminUserManagement() {
     enrolledClass: "Grade 10-A",
     email: "",
     status: "active",
+    password: "", // Add the password field
   });
 
   // Track the ID of the student we MIGHT delete
@@ -155,15 +156,36 @@ export function AdminUserManagement() {
   const handleAddStudent = async (e) => {
     e.preventDefault();
     try {
-      await fetch(`${API_BASE_URL}/students`, {
+      // 1. Create Student Record
+      const res = await fetch(`${API_BASE_URL}/students`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newStudent),
+        body: JSON.stringify({
+          name: newStudent.name,
+          email: newStudent.email,
+          enrolledClass: newStudent.enrolledClass,
+          status: newStudent.status,
+        }),
       });
 
-      // Refresh the list automatically
-      window.location.reload();
-      // OR create a fetchStudents() function to call here for smoother UX
+      if (res.ok) {
+        // 2. Automatically Create Login Account
+        await fetch(`${API_BASE_URL}/users`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: newStudent.name,
+            email: newStudent.email,
+            password: newStudent.password || "student123", // Use inputted password or fallback
+            role: "student",
+          }),
+        });
+
+        // Refresh the list automatically
+        window.location.reload();
+      } else {
+        alert("Failed to add student. Email might already exist.");
+      }
     } catch (err) {
       console.log(err);
     }
@@ -309,6 +331,24 @@ export function AdminUserManagement() {
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {/* 5. PASSWORD (Only show when adding a new student) */}
+                  {!editingId && (
+                    <div className="space-y-2">
+                      <Input
+                        type="password"
+                        placeholder="Set Login Password"
+                        required
+                        value={newStudent.password}
+                        onChange={(e) =>
+                          setNewStudent({
+                            ...newStudent,
+                            password: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* ROW 2: The Buttons (Full Width) */}
@@ -324,6 +364,7 @@ export function AdminUserManagement() {
                         email: "",
                         enrolledClass: "Grade 10-A",
                         status: "active",
+                        password: "", // Make sure to clear this too!
                       });
                     }}
                   >
