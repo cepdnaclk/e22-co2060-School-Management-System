@@ -1559,3 +1559,108 @@ app.get("/approved-leaves", (req, res) => {
     res.json(results);
   });
 });
+
+// GET: Fetch pending leave requests with Teacher ID and Name for Principal
+app.get("/principal/pending-leaves", (req, res) => {
+  const sql = `
+    SELECT 
+      lr.id, 
+      lr.teacher_id, 
+      t.name AS teacher_name, 
+      lr.leave_type, 
+      lr.leave_date, 
+      lr.reason, 
+      lr.status
+    FROM leave_requests lr
+    JOIN teachers t ON lr.teacher_id = t.id
+    WHERE lr.status = 'pending'
+    ORDER BY lr.submitted_at DESC
+  `;
+  db.query(sql, (err, data) => {
+    if (err) return res.status(500).json(err);
+    return res.json(data);
+  });
+});
+
+
+// GET: Fetch approved leave requests for Principal
+app.get("/principal/approved-leaves", (req, res) => {
+    const sql = `
+        SELECT
+            lr.id,
+            lr.teacher_id,
+            t.name AS teacher_name,
+            lr.leave_type,
+            lr.leave_date,
+            lr.reason,
+            lr.status
+        FROM leave_requests lr
+        JOIN teachers t ON lr.teacher_id = t.id
+        WHERE lr.status = 'approved'
+        ORDER BY lr.leave_date DESC
+    `;
+    db.query(sql, (err, data) => {
+        if (err) return res.status(500).json(err);
+        return res.json(data);
+    });
+});
+
+// PUT: Approve or Reject a leave request & send email
+app.put("/leave-requests/:id/status", (req, res) => {
+    const requestId = req.params.id;
+    const { status } = req.body;
+
+    // 1. Get teacher email and details
+    const getTeacherSql = `
+        SELECT t.email, t.name, lr.leave_type, lr.leave_date 
+        FROM leave_requests lr 
+        JOIN teachers t ON lr.teacher_id = t.id 
+        WHERE lr.id = ?
+    `;
+
+    db.query(getTeacherSql, [requestId], (err, results) => {
+        if (err || results.length === 0) {
+            console.error("Error fetching teacher details:", err);
+            return res.status(500).json({ error: "Failed to fetch teacher details" });
+        }
+
+        const teacher = results[0];
+
+        // 2. Update status in database
+        const updateSql = `UPDATE leave_requests SET status = ? WHERE id = ?`;
+        db.query(updateSql, [status, requestId], (updateErr) => {
+            if (updateErr) {
+                console.error("Error updating status:", updateErr);
+                return res.status(500).json({ error: "Failed to update status" });
+            }
+
+            // 3. Send Email Notification
+            const mailOptions = {
+                from: '"School Admin" <your.school.system.email@gmail.com>',
+                to: teacher.email,
+                subject: `Leave Request ${status.toUpperCase()}`,
+                text: `Dear ${teacher.name},\n\nYour leave request for ${teacher.leave_type} on ${teacher.leave_date} has been ${status}.\n\nRegards,\nSchool Administration`
+            };
+
+            transporter.sendMail(mailOptions, (mailErr, info) => {
+                if (mailErr) {
+                    console.error("❌ Email sending failed:", mailErr);
+                    // Still return success to front end, but log the error
+                    return res.json({ message: "Status updated, but email failed to send.", error: mailErr });
+                }
+                console.log("✅ Email sent successfully:", info.response);
+                return res.json({ message: "Status updated and email sent successfully!" });
+            });
+        });
+    });
+});
+
+const nodemailer = require("nodemailer");
+
+const transporter = nodemailer.createTransport({
+  service: "gmail",
+  auth: {
+    user: "rathnayakeanidu@gmail.com", // Your sending Gmail address
+    pass: "hdraskmsrbtqemal"                  // 16-character Google App Password
+  }
+});

@@ -14,6 +14,7 @@ import { Input } from '@/app/components/ui/input';
 import { Avatar, AvatarFallback } from '@/app/components/ui/avatar';
 import { Progress } from '@/app/components/ui/progress';
 import { TimetableBuilder } from '@/app/components/TimetableBuilder';
+import { PendingLeaves } from '@/app/components/PendingLeaves';
 import {
   Dialog,
   DialogContent,
@@ -963,6 +964,8 @@ const handleAutoAssign = () => {
             <Separator className="my-8" />
 
             <TimetableBuilder />
+
+            <PendingLeaves />
 
             <div className="grid grid-cols-4 gap-4 pb-10">
               <Card className="border border-gray-200 shadow-sm">
