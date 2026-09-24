@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { API_BASE_URL } from "../../apiConfig";
-import { useNavigate } from 'react-router-dom'; // 1. Import Router Hook
+import { useNavigate } from 'react-router-dom';
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Calendar, Users, BookOpen, Settings, TrendingUp,Shield ,Bell, Loader2, Plus, Search, Save, Download, AlertCircle, ChevronRight, Award, CheckCircle, ChevronLeft, Trash2, UserPlus, AlertTriangle } from 'lucide-react';
@@ -203,7 +203,7 @@ export function PrincipalDashboard() {
   // Teacher Modals
   const [isAddTeacherOpen, setIsAddTeacherOpen] = useState(false);
   const [newTeacher, setNewTeacher] = useState({ name: '', email: '', subject: '' });
-  const [subjects, setSubjects] = useState<any[]>([]); // <--- NEW: State for Subject Dropdown
+  const [subjects, setSubjects] = useState<any[]>([]); 
   const [showFacultyList, setShowFacultyList] = useState(false);
   const [faculty, setFaculty] = useState([]);
   
@@ -777,8 +777,8 @@ const handleAutoAssign = () => {
             </Card>
           </div>
 
-          {/* Main Content */}
-          <div className="flex-1 p-6 space-y-8 overflow-y-auto h-screen">
+          {/* Main Content - SCROLLBAR FIX APPLIED HERE */}
+          <div className="flex-1 p-6 space-y-8 pb-12">
             <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm flex justify-between items-center">
               <div>
                 <h1 className="text-2xl font-bold text-gray-900 mb-1">
@@ -1128,26 +1128,7 @@ const handleAutoAssign = () => {
           </DialogContent>
         </Dialog>
 
-        {/* 1. THE TRIGGER BUTTON (In your left sidebar) */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-full mt-4 text-xs"
-          onClick={() => {
-            // Note: Ensure `settings` maps to the actual keys returned by your dashboard GET route
-            setEditSettings({
-              academicYear: settings.academic_year || settings.currentSession || '',
-              startDate: settings.start_date || settings.startDate ? new Date(settings.startDate).toISOString().split('T')[0] : '',
-              endDate: settings.end_date || settings.endDate ? new Date(settings.endDate).toISOString().split('T')[0] : '',
-              workingDays: settings.total_working_days || settings.workingDays || '',
-              holidays: settings.holidays || ''
-            });
-            setShowSettings(true);
-          }}
-        >
-          <Settings className="h-3 w-3 mr-2" /> Settings
-        </Button>
-
+        
         {/* 2. THE MODAL (Place near the bottom with your other Dialogs) */}
         <Dialog open={showSettings} onOpenChange={setShowSettings}>
           <DialogContent className="max-w-md">
