@@ -22,7 +22,7 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // NEW STATE: Track if the teacher has an assigned homeroom
+  // Track if the teacher has an assigned homeroom
   const [hasHomeroom, setHasHomeroom] = useState(false);
 
   // Check the database for homeroom assignment on load
@@ -53,6 +53,12 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
             name: "Relief Allocation",
             path: "/relief",
             icon: <ClipboardList className="w-4 h-4 mr-2" />,
+          },
+          {
+            id: "announcements",
+            name: "Announcements",
+            path: "/announcements",
+            icon: <Bell className="w-4 h-4 mr-2" />,
           },
         ];
       case "teacherDash":

@@ -19,6 +19,7 @@ import { ManageAccounts } from "@/app/components/ManageAccounts";
 import { LeaveForm } from "@/app/components/LeaveForm";
 import ReliefAllocation from "@/app/components/ReliefAllocation";
 import { StudentMarkEntry } from "@/app/components/StudentMarksEnter";
+import { AnnouncementsManager } from "@/app/components/AnnouncementsManager";
 
 export default function App() {
   const navigate = useNavigate(); // Now we can use this hook in App too!
@@ -91,7 +92,6 @@ export default function App() {
           />
 
           {/* Core Routes */}
-
           <Route path="/teacher-dash" element={<TeacherDashboard />} />
           <Route path="/principal" element={<PrincipalDashboard />} />
           <Route path="/student" element={<StudentDashboard />} />
@@ -101,6 +101,7 @@ export default function App() {
           <Route path="/accounts" element={<ManageAccounts />} />
           <Route path="/leave" element={<LeaveForm />} />
           <Route path="/relief" element={<ReliefAllocation />} />
+          <Route path="/announcements" element={<AnnouncementsManager />} />
 
           {/* Dynamic Route for Student Performance */}
           {/* 1. Default Route (No ID) - Redirects to Class 1 or shows a "Select Class" screen */}

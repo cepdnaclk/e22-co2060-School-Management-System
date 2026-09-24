@@ -52,7 +52,7 @@ db.getConnection((err, connection) => {
       role VARCHAR(50) NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS teachers (
       id INT AUTO_INCREMENT PRIMARY KEY,
       name VARCHAR(100) NOT NULL,
@@ -143,11 +143,19 @@ db.getConnection((err, connection) => {
       FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     )`,
 
+    `CREATE TABLE IF NOT EXISTS announcements (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      message TEXT NOT NULL,
+      priority ENUM('high', 'medium', 'low') DEFAULT 'medium',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+
     `CREATE TABLE IF NOT EXISTS activity_logs (
       id INT AUTO_INCREMENT PRIMARY KEY,
       action VARCHAR(255) NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )`
+    )`,
   ];
 
   // Execute all table creations sequentially
@@ -235,6 +243,32 @@ app.delete("/students/:id", (req, res) => {
   db.query(sql, [id], (err, data) => {
     if (err) return res.status(500).json(err);
     return res.json("Student deleted successfully.");
+  });
+});
+
+// --- ANNOUNCEMENT ENDPOINTS ---
+
+// GET: Fetch all announcements (newest first)
+app.get("/api/announcements", (req, res) => {
+  const sql = "SELECT * FROM announcements ORDER BY created_at DESC";
+  db.query(sql, (err, results) => {
+    if (err) return res.status(500).json({ error: "Failed to fetch announcements" });
+    res.json(results);
+  });
+});
+
+// POST: Create a new announcement
+app.post("/api/announcements", (req, res) => {
+  const { title, message, priority } = req.body;
+  
+  if (!title || !message) {
+    return res.status(400).json({ error: "Title and message are required" });
+  }
+
+  const sql = "INSERT INTO announcements (title, message, priority) VALUES (?, ?, ?)";
+  db.query(sql, [title, message, priority || 'medium'], (err, result) => {
+    if (err) return res.status(500).json({ error: "Failed to create announcement" });
+    res.json({ message: "Announcement created successfully", id: result.insertId });
   });
 });
 

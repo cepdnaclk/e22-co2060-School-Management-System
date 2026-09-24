@@ -48,29 +48,13 @@ interface Student {
   }[];
 }
 
-const announcements = [
-  {
-    id: "1",
-    title: "Parent-Teacher Meeting",
-    message: "Scheduled for next Saturday at 10:00 AM",
-    time: "2 hours ago",
-    priority: "high",
-  },
-  {
-    id: "2",
-    title: "Grade Submission Deadline",
-    message: "Please submit Q2 grades by Friday, 5:00 PM",
-    time: "5 hours ago",
-    priority: "high",
-  },
-  {
-    id: "3",
-    title: "New Lab Equipment",
-    message: "Science lab has received new microscopes",
-    time: "1 day ago",
-    priority: "medium",
-  },
-];
+interface Announcement {
+  id: string;
+  title: string;
+  message: string;
+  time: string;
+  priority: "high" | "medium" | "low";
+}
 
 const Sparkline = ({ data }: { data: number[] }) => {
   const chartData = data.map((value, index) => ({ index, value }));
@@ -112,6 +96,11 @@ export function TeacherDashboard() {
   const [realHomeroomStudents, setRealHomeroomStudents] = useState<Student[]>(
     [],
   );
+
+  // NEW: Dynamic Announcements State
+  const [activeAnnouncements, setActiveAnnouncements] = useState<
+    Announcement[]
+  >([]);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
@@ -280,6 +269,30 @@ export function TeacherDashboard() {
     loadHomeroomData();
   }, []);
 
+  // 3. Fetch Announcements Data
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/announcements`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          const formatted = data.map((a: any) => ({
+            id: String(a.id),
+            title: a.title,
+            message: a.message,
+            priority: a.priority,
+            time: new Date(a.created_at).toLocaleString("en-US", {
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            }),
+          }));
+          setActiveAnnouncements(formatted);
+        }
+      })
+      .catch(console.error);
+  }, []);
+
   const teacherName = localStorage.getItem("userName") || "Teacher";
 
   return (
@@ -318,7 +331,13 @@ export function TeacherDashboard() {
             {dailySchedule.map((session) => (
               <Card
                 key={session.id}
-                className={`border shadow-sm transition-all ${session.type === "relief" ? "bg-gradient-to-r from-orange-50 to-amber-50 border-orange-200" : session.status === "current" ? "bg-gradient-to-r from-teal-50 to-cyan-50 border-teal-300 ring-2 ring-teal-200" : "bg-white border-gray-200"} ${session.status === "completed" ? "opacity-60" : ""}`}
+                className={`border shadow-sm transition-all ${
+                  session.type === "relief"
+                    ? "bg-gradient-to-r from-orange-50 to-amber-50 border-orange-200"
+                    : session.status === "current"
+                      ? "bg-gradient-to-r from-teal-50 to-cyan-50 border-teal-300 ring-2 ring-teal-200"
+                      : "bg-white border-gray-200"
+                } ${session.status === "completed" ? "opacity-60" : ""}`}
               >
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between mb-2">
@@ -400,10 +419,14 @@ export function TeacherDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 space-y-3 max-h-[280px] overflow-y-auto">
-                {announcements.map((announcement) => (
+                {activeAnnouncements.map((announcement) => (
                   <div
                     key={announcement.id}
-                    className={`p-3 rounded-lg border ${announcement.priority === "high" ? "bg-red-50 border-red-200" : "bg-gray-50 border-gray-200"}`}
+                    className={`p-3 rounded-lg border ${
+                      announcement.priority === "high"
+                        ? "bg-red-50 border-red-200"
+                        : "bg-gray-50 border-gray-200"
+                    }`}
                   >
                     <div className="flex items-start justify-between mb-1">
                       <h4 className="text-sm font-semibold text-gray-900">
@@ -423,6 +446,11 @@ export function TeacherDashboard() {
                     </span>
                   </div>
                 ))}
+                {activeAnnouncements.length === 0 && (
+                  <div className="text-center text-sm text-gray-500 py-4">
+                    No recent announcements.
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -510,6 +538,7 @@ export function TeacherDashboard() {
                         </div>
                       </div>
 
+                      {/* Expanded Student Detail */}
                       {selectedStudent?.id === student.id && (
                         <Card className="mt-3 border-2 border-teal-200 bg-gradient-to-r from-teal-50 to-cyan-50 shadow-lg">
                           <CardContent className="p-6">
@@ -562,7 +591,9 @@ export function TeacherDashboard() {
                                   {student.focusAreas.map((area, idx) => (
                                     <div
                                       key={idx}
-                                      className={`p-3 rounded-lg border ${getFocusStatusColor(area.status)}`}
+                                      className={`p-3 rounded-lg border ${getFocusStatusColor(
+                                        area.status,
+                                      )}`}
                                     >
                                       <div className="flex items-center justify-between">
                                         <span className="text-xs font-semibold">
