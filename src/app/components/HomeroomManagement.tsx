@@ -117,16 +117,23 @@ export function HomeroomManagement() {
         });
 
         if (currentBucket && currentBucket.students) {
-          const formattedStudents = currentBucket.students.map(
-            (student: any) => ({
-              id: student.id,
-              name: student.name,
-              today_status: null,
-              attendance_rate: 100,
-              absence_count: 0,
-            }),
-          );
-          setStudentList(formattedStudents);
+          // --- FIX: Filter out duplicates using a Map ---
+          const uniqueStudentsMap = new Map();
+          
+          currentBucket.students.forEach((student: any) => {
+            if (!uniqueStudentsMap.has(student.id)) {
+              uniqueStudentsMap.set(student.id, {
+                id: student.id,
+                name: student.name,
+                today_status: null,
+                attendance_rate: 100,
+                absence_count: 0,
+              });
+            }
+          });
+
+          // Convert Map values back to an array and update state
+          setStudentList(Array.from(uniqueStudentsMap.values()));
         } else {
           setStudentList([]);
         }

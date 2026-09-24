@@ -475,8 +475,6 @@ const updateStudentGPA = async (studentId, semester) => {
 
 
 
-
-
 // 3. POST: Mark All Present
 app.post("/attendance/mark-all", (req, res) => {
   const { studentIds, date } = req.body; // Expects an array of IDs
@@ -757,6 +755,60 @@ app.get("/students/:id/performance", (req, res) => {
 
 
 
+// Automatically analyze scores and generate Focus Areas
+// Automatically analyze scores and generate Focus Areas
+const autoGenerateFocusAreas = async (studentId, semester) => {
+    try {
+        // 1. Fetch the student's scores and the actual subject names for this semester
+        const [marks] = await db.promise().query(
+            `SELECT ss.score, cs.subject_name 
+             FROM student_subjects ss
+             JOIN curriculum_subjects cs ON ss.subject_id = cs.id
+             WHERE ss.student_id = ? AND ss.semester = ?`,
+            [studentId, semester]
+        );
+
+        // 2. Clear out the old focus areas so we start fresh with the updated data
+        await db.promise().query(
+            `DELETE FROM student_focus_areas WHERE student_id = ?`,
+            [studentId]
+        );
+
+        // 3. Calculate new focus areas based on the scores
+        const focusAreasToInsert = [];
+        
+        marks.forEach(mark => {
+            if (mark.score < 50) {
+                // Failing score = High Priority
+                focusAreasToInsert.push([
+                    studentId, 
+                    `Urgent review in ${mark.subject_name}`, 
+                    'low',    // Fixed to match your database format
+                    'high'
+                ]);
+            } else if (mark.score >= 50 && mark.score < 75) {
+                // Borderline passing score = Medium Priority
+                focusAreasToInsert.push([
+                    studentId, 
+                    `Practice recommended for ${mark.subject_name}`, 
+                    'medium', // Fixed to match your database format
+                    'medium'
+                ]);
+            }
+        });
+
+        // 4. Insert the new calculated areas into the database
+        if (focusAreasToInsert.length > 0) {
+            await db.promise().query(
+                `INSERT INTO student_focus_areas (student_id, topic, confidence, priority) VALUES ?`,
+                [focusAreasToInsert]
+            );
+        }
+        
+    } catch (err) {
+        console.error("Error automatically generating focus areas:", err);
+    }
+};
 
 
 
@@ -808,6 +860,10 @@ app.post("/api/student-marks", async (req, res) => {
     
     // Calculate GPA AFTER marks are successfully saved
     const updatedGpa = await updateStudentGPA(student_id, currentSemester);
+    
+    // --- ADDED THIS LINE ---
+    // Calculate and generate Focus Areas automatically
+    await autoGenerateFocusAreas(student_id, currentSemester);
     
     res.status(200).json({ 
         message: "Marks successfully updated.",
