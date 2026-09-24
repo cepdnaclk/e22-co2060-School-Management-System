@@ -1,6 +1,7 @@
 const express = require("express");
 const mysql = require("mysql2");
 const cors = require("cors");
+const bcrypt = require("bcrypt");
 
 const app = express();
 app.use(
@@ -1096,15 +1097,16 @@ app.get("/teachers/available-for-homeroom", (req, res) => {
 // POST: Login Handler
 app.post("/login", (req, res) => {
   const { email, password } = req.body;
-  // Notice the LEFT JOIN! We connect the tables using their shared email address.
+  
+  // Notice: We removed "AND u.password = ?" because we must check the hash manually using bcrypt
   const sql = `
-    SELECT u.role, u.name, u.id as user_id, t.id as teacher_id 
+    SELECT u.password as hashed_password, u.role, u.name, u.id as user_id, t.id as teacher_id 
     FROM users u 
     LEFT JOIN teachers t ON u.email = t.email 
-    WHERE u.email = ? AND u.password = ?
+    WHERE u.email = ?
   `;
 
-  db.query(sql, [email, password], (err, data) => {
+  db.query(sql, [email], async (err, data) => {
     if (err) {
       console.error("Login Error:", err);
       return res.status(500).json({ message: "Server Error" });
@@ -1112,6 +1114,13 @@ app.post("/login", (req, res) => {
 
     if (data.length > 0) {
       const user = data[0];
+
+      // 3. Compare the typed plain-text password to the hashed database password
+      const passwordMatches = await bcrypt.compare(password, user.hashed_password);
+
+      if (!passwordMatches) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
 
       // The magic: If the logged-in user is a teacher, send back their 'teacher_id' (1).
       // If they are an admin or principal, send back their normal 'user_id' (1 or 5).
@@ -1143,62 +1152,71 @@ app.get("/users", (req, res) => {
 });
 
 // POST: Add a new user account (with auto-profile creation)
-app.post("/users", (req, res) => {
+app.post("/users", async (req, res) => { // <-- Notice we made this async
   const { name, email, password, role, enrolledClass } = req.body;
 
   if (!email || !password || !role) {
     return res.status(400).json({ message: "Email, Password, and Role are required." });
   }
 
-  // Get a connection for the transaction
-  db.getConnection((err, connection) => {
-    if (err) return res.status(500).json({ error: "Database connection failed" });
+  try {
+    // 1. Hash the incoming password before doing any database operations
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
 
-    connection.beginTransaction((err) => {
-      if (err) {
-        connection.release();
-        return res.status(500).json({ error: "Transaction start failed" });
-      }
+    // Get a connection for the transaction
+    db.getConnection((err, connection) => {
+      if (err) return res.status(500).json({ error: "Database connection failed" });
 
-      // 1. Insert into the main `users` table
-      connection.query("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)", [name, email, password, role], (err, userResult) => {
+      connection.beginTransaction((err) => {
         if (err) {
-          return connection.rollback(() => {
-            connection.release();
-            if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "Email already exists." });
-            res.status(500).json(err);
-          });
+          connection.release();
+          return res.status(500).json({ error: "Transaction start failed" });
         }
 
-        // 2. Check role and insert into specific profile table
-        if (role === 'teacher') {
-          connection.query("INSERT INTO teachers (name, email) VALUES (?, ?)", [name, email], (err) => {
-            if (err) return connection.rollback(() => { connection.release(); res.status(500).json(err); });
-            commitTransaction();
-          });
-        } else if (role === 'student') {
-          connection.query("INSERT INTO students (name, email, enrolled_class) VALUES (?, ?, ?)", [name, email, enrolledClass || 'Unassigned'], (err) => {
-            if (err) return connection.rollback(() => { connection.release(); res.status(500).json(err); });
-            commitTransaction();
-          });
-        } else {
-           // Admin or Principal
-           commitTransaction();
-        }
+        // 2. Insert the HASHED password instead of the plain-text one
+        connection.query("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)", [name, email, hashedPassword, role], (err, userResult) => {
+          if (err) {
+            return connection.rollback(() => {
+              connection.release();
+              if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "Email already exists." });
+              res.status(500).json(err);
+            });
+          }
 
-        // 3. Finalize the transaction
-        function commitTransaction() {
-          connection.commit((err) => {
-            if (err) {
-              return connection.rollback(() => { connection.release(); res.status(500).json({ error: "Commit failed" }); });
-            }
-            connection.release();
-            res.json({ message: "User account and profile created successfully", id: userResult.insertId });
-          });
-        }
+          // Check role and insert into specific profile table
+          if (role === 'teacher') {
+            connection.query("INSERT INTO teachers (name, email) VALUES (?, ?)", [name, email], (err) => {
+              if (err) return connection.rollback(() => { connection.release(); res.status(500).json(err); });
+              commitTransaction();
+            });
+          } else if (role === 'student') {
+            connection.query("INSERT INTO students (name, email, enrolled_class) VALUES (?, ?, ?)", [name, email, enrolledClass || 'Unassigned'], (err) => {
+              if (err) return connection.rollback(() => { connection.release(); res.status(500).json(err); });
+              commitTransaction();
+            });
+          } else {
+             // Admin or Principal
+             commitTransaction();
+          }
+
+          // Finalize the transaction
+          function commitTransaction() {
+            connection.commit((err) => {
+              if (err) {
+                return connection.rollback(() => { connection.release(); res.status(500).json({ error: "Commit failed" }); });
+              }
+              connection.release();
+              res.json({ message: "User account and profile created successfully", id: userResult.insertId });
+            });
+          }
+        });
       });
     });
-  });
+  } catch (hashError) {
+    console.error("Hashing Error:", hashError);
+    return res.status(500).json({ error: "Failed to secure password" });
+  }
 });
 
 // DELETE: Remove a user account
