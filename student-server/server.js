@@ -52,7 +52,7 @@ db.getConnection((err, connection) => {
       role VARCHAR(50) NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
-    
+
     `CREATE TABLE IF NOT EXISTS teachers (
       id INT AUTO_INCREMENT PRIMARY KEY,
       name VARCHAR(100) NOT NULL,
@@ -143,11 +143,19 @@ db.getConnection((err, connection) => {
       FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
     )`,
 
+    `CREATE TABLE IF NOT EXISTS announcements (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      message TEXT NOT NULL,
+      priority ENUM('high', 'medium', 'low') DEFAULT 'medium',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`,
+
     `CREATE TABLE IF NOT EXISTS activity_logs (
       id INT AUTO_INCREMENT PRIMARY KEY,
       action VARCHAR(255) NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )`
+    )`,
   ];
 
   // Execute all table creations sequentially
@@ -235,6 +243,32 @@ app.delete("/students/:id", (req, res) => {
   db.query(sql, [id], (err, data) => {
     if (err) return res.status(500).json(err);
     return res.json("Student deleted successfully.");
+  });
+});
+
+// --- ANNOUNCEMENT ENDPOINTS ---
+
+// GET: Fetch all announcements (newest first)
+app.get("/api/announcements", (req, res) => {
+  const sql = "SELECT * FROM announcements ORDER BY created_at DESC";
+  db.query(sql, (err, results) => {
+    if (err) return res.status(500).json({ error: "Failed to fetch announcements" });
+    res.json(results);
+  });
+});
+
+// POST: Create a new announcement
+app.post("/api/announcements", (req, res) => {
+  const { title, message, priority } = req.body;
+  
+  if (!title || !message) {
+    return res.status(400).json({ error: "Title and message are required" });
+  }
+
+  const sql = "INSERT INTO announcements (title, message, priority) VALUES (?, ?, ?)";
+  db.query(sql, [title, message, priority || 'medium'], (err, result) => {
+    if (err) return res.status(500).json({ error: "Failed to create announcement" });
+    res.json({ message: "Announcement created successfully", id: result.insertId });
   });
 });
 
@@ -493,73 +527,51 @@ app.get("/classes/with-students", (req, res) => {
 // --- PRINCIPAL DASHBOARD ENDPOINTS ---
 
 // 1. GET: Principal Dashboard Aggregated Data
-app.get("/principal/dashboard", async (req, res) => {
-  try {
-    const settingsQuery = new Promise((resolve) => {
-      db.query("SELECT * FROM school_settings WHERE id = 1", (err, data) => {
-        resolve(
-          data[0] || { currentSession: "2025-2026", startDate: "Aug 2025" },
-        );
-      });
-    });
+app.get('/principal/dashboard', async (req, res) => {
+    try {
+        // Query 1: Get Total Teachers and Full-Time Teachers from the teachers table
+        const teacherQuery = `
+            SELECT 
+                COUNT(*) as total,
+                SUM(CASE WHEN employment_type = 'Full-Time' THEN 1 ELSE 0 END) as fullTime
+            FROM teachers
+        `;
+        
+        // Query 2: Get Teachers currently on leave (approved status for today's date)
+        const leaveQuery = `
+            SELECT COUNT(DISTINCT teacher_id) as onLeave
+            FROM leave_requests
+            WHERE leave_date = CURDATE() AND status = 'approved'
+        `;
 
-    const facultyQuery = new Promise((resolve) => {
-      const sql = `
-                SELECT 
-                    COUNT(*) as total,
-                    SUM(CASE WHEN employment_type = 'Full-Time' THEN 1 ELSE 0 END) as fullTime,
-                    SUM(CASE WHEN employment_type = 'Part-Time' THEN 1 ELSE 0 END) as partTime,
-                    SUM(CASE WHEN status = 'On Leave' THEN 1 ELSE 0 END) as onLeave
-                FROM teachers
-            `;
-      db.query(sql, (err, data) => resolve(data[0]));
-    });
+        // Execute queries concurrently
+        const [
+            [[teacherStats]], 
+            [[leaveStats]]
+        ] = await Promise.all([
+            db.promise().query(teacherQuery),
+            db.promise().query(leaveQuery)
+        ]);
 
-    const studentQuery = new Promise((resolve) => {
-      db.query("SELECT COUNT(*) as total FROM students", (err, data) =>
-        resolve(data[0].total),
-      );
-    });
+        // Note: Make sure to keep your existing queries for 'quickStats' and 'settings' if you have them!
 
-    const activityQuery = new Promise((resolve) => {
-      db.query(
-        "SELECT * FROM activity_logs ORDER BY created_at DESC LIMIT 3",
-        (err, data) => resolve(data),
-      );
-    });
+        res.json({
+            // Mocking settings/quickStats if you don't already have them querying the DB
+            settings: { currentSession: '2025/2026', startDate: '2026-01-05' },
+            quickStats: { enrolledStudents: 450, activeClasses: 12, avgAttendance: 87.3 },
+            
+            // Injecting the live database counts here:
+            faculty: {
+                total: teacherStats.total || 0,
+                fullTime: teacherStats.fullTime || 0,
+                onLeave: leaveStats.onLeave || 0
+            }
+        });
 
-    const [
-      academicYearSettings,
-      facultyStats,
-      enrolledStudents,
-      recentActivities,
-    ] = await Promise.all([
-      settingsQuery,
-      facultyQuery,
-      studentQuery,
-      activityQuery,
-    ]);
-
-    res.json({
-      academicYearSettings: {
-        currentSession: academicYearSettings.academic_year,
-        startDate: academicYearSettings.start_date,
-        endDate: academicYearSettings.end_date,
-        workingDays: academicYearSettings.total_working_days,
-        holidays: academicYearSettings.holidays,
-      },
-      facultyStats,
-      quickStats: {
-        enrolledStudents,
-        activeClasses: 12, // Dynamic query can go here
-        avgAttendance: 94.5,
-      },
-      recentActivities,
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server Error" });
-  }
+    } catch (err) {
+        console.error("Dashboard error:", err);
+        res.status(500).json({ error: "Failed to fetch dashboard data" });
+    }
 });
 
 // 2. POST: Update Academic Settings
@@ -1724,4 +1736,17 @@ app.get("/api/teacher-homeroom/:teacherId", (req, res) => {
       res.json({ hasHomeroom: false, className: null });
     }
   });
+});
+
+
+
+// Fetch all subjects for dropdowns
+app.get('/subjects', (req, res) => {
+    db.query('SELECT * FROM curriculum_subjects', (err, results) => {
+        if (err) {
+            console.error("Error fetching subjects:", err);
+            return res.status(500).json({ error: "Failed to fetch subjects" });
+        }
+        res.json(results);
+    });
 });
