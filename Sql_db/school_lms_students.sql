@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 8.0.44, for Win64 (x86_64)
 --
--- Host: localhost    Database: school_lms
+-- Host: 127.0.0.1    Database: school_lms
 -- ------------------------------------------------------
 -- Server version	8.0.44
 
@@ -30,7 +30,7 @@ CREATE TABLE `students` (
   `status` enum('active','inactive','pending') DEFAULT 'active',
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -39,7 +39,7 @@ CREATE TABLE `students` (
 
 LOCK TABLES `students` WRITE;
 /*!40000 ALTER TABLE `students` DISABLE KEYS */;
-INSERT INTO `students` VALUES (1,'John Doe','john@school.edu','Grade 10','active'),(2,'Malindu','malindu@gmail.com','Grade 11 - A','active'),(3,'miyuru','miyuru@gmail.com','Grade 11 - A','active'),(4,'A','a@gmail.com','Grade 10-A','active'),(5,'awdwda','adwad@gmail.com','Grade 10-A','active'),(6,'adawd','qweqwe@gmail.com','Grade 10-A','active'),(7,'hoe','hoe@gmail.com','Grade 10-A','active'),(8,'aw','wddw@gmail.com','Grade 10-A','active'),(9,'asdad','dassd@gmail.com','Grade 10-A','active');
+INSERT INTO `students` VALUES (1,'John Doe','john@school.edu','Grade 10-A','active'),(2,'Malindu','malindu@gmail.com','Grade 11 - A','active'),(3,'miyuru','miyuru@gmail.com','Grade 11 B','active'),(4,'A','a@gmail.com','Grade 10-A','active'),(5,'awdwda','adwad@gmail.com','Grade 10-A','active'),(6,'adawd','qweqwe@gmail.com','Grade 10-A','active'),(7,'hoe','hoe@gmail.com','Grade 10-A','active'),(8,'aw','wddw@gmail.com','Grade 10-A','active'),(9,'asdad','dassd@gmail.com','Grade 10-A','active'),(10,'Frank','Frank@gmail.com','Grade 11','active'),(11,'guasd','gqwe@gmail.com','Grade 10','active');
 /*!40000 ALTER TABLE `students` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -52,4 +52,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-05-02 19:38:22
+-- Dump completed on 2026-09-22 19:43:06

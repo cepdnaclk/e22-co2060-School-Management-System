@@ -24,17 +24,47 @@ export function EnhancedStudentDashboard() { // Defaulting to ID 1 for testing
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Fetch data from your backend
-    fetch(`${API_BASE_URL}/student-dashboard/${studentId}`)
-      .then(res => res.json())
-      .then(result => {
+    const fetchAnalytics = async () => {
+      try {
+        let targetId = studentId;
+
+        // 1. If no ID is in the URL, find the logged-in student's ID using their email
+        if (!targetId) {
+          const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
+          if (currentUser.email) {
+            const studentRes = await fetch(`${API_BASE_URL}/students`);
+            const students = await studentRes.json();
+            const myRecord = students.find(
+              (s: any) => s.email === currentUser.email,
+            );
+
+            if (myRecord) {
+              targetId = myRecord.id;
+            }
+          }
+        }
+
+        // 2. If we still have no ID, stop loading to show the "not found" screen
+        if (!targetId) {
+          setLoading(false);
+          return;
+        }
+
+        // 3. Fetch the analytics data using the resolved ID
+        const res = await fetch(
+          `${API_BASE_URL}/student-dashboard/${targetId}`,
+        );
+        const result = await res.json();
+
         setData(result);
-        setLoading(false);
-      })
-      .catch(err => {
+      } catch (err) {
         console.error("Error fetching dashboard:", err);
+      } finally {
         setLoading(false);
-      });
+      }
+    };
+
+    fetchAnalytics();
   }, [studentId]);
 
   if (loading) {

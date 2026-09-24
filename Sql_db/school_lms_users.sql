@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 8.0.44, for Win64 (x86_64)
 --
--- Host: localhost    Database: school_lms
+-- Host: 127.0.0.1    Database: school_lms
 -- ------------------------------------------------------
 -- Server version	8.0.44
 
@@ -30,7 +30,7 @@ CREATE TABLE `users` (
   `name` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=38 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -39,7 +39,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` VALUES (1,'admin@school.edu','admin123','principal','Principal Skinner'),(2,'teacher@school.edu','teach123','teacher','Mrs. Krabappel'),(5,'abc@abc.com','123','admin','abc'),(6,'robert@school.edu','chen123','teacher','Robert Chen'),(7,'sarah@school.edu','sarah123','teacher','Sarah Williams');
+INSERT INTO `users` VALUES (1,'admin@school.edu','admin123','principal','Principal Skinner'),(2,'teacher@school.edu','teach123','teacher','Mrs. Krabappel'),(5,'abc@abc.com','123','admin','abc'),(6,'robert@school.edu','chen123','teacher','Robert Chen'),(7,'sarah@school.edu','sarah123','teacher','Sarah Williams'),(23,'james@school.edu','123','teacher','Mr. James Smith'),(24,'awda@gmail.com','123','teacher','Dr. asdw'),(25,'jasohn@school.edu','123','teacher','John aDoe'),(26,'miawdyuru@gmail.com','123','teacher','miyuru'),(27,'marie.c@school.edu','123','teacher','Ms. Marie Curie'),(28,'charles.d@school.edu','123','teacher','Mr. Charles Darwin'),(29,'alan.t@school.edu','123','teacher','Dr. Alan Turing'),(30,'frida.k@school.edu','123','teacher','Mrs. Frida Kahlo'),(31,'usain.b@school.edu','123','teacher','Mr. Usain Bolt'),(32,'amelia.e@school.edu','123','teacher','Ms. Amelia Earhart'),(33,'ada.l@school.edu','123','teacher','Ms. Ada Lovelace'),(34,'william.s@school.edu','123','teacher','Mr. William Shakespeare'),(35,'jane.g@school.edu','123','teacher','Dr. Jane Goodall'),(36,'albert.e@school.edu','123','teacher','Mr. Albert Einstein');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -52,4 +52,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-05-02 19:38:22
+-- Dump completed on 2026-09-22 19:43:06

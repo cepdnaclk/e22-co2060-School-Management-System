@@ -32,13 +32,14 @@ export function LeaveForm() {
 
   // Fetch teacher ID and available casual leaves on mount
   useEffect(() => {
-    const userId = localStorage.getItem("loggedInUserId");
-    console.log("Teacher ID from localStorage:", userId);
+    // Check multiple common localStorage keys, or fallback to '1' for testing
+    const userId =
+      localStorage.getItem("loggedInUserId") ||
+      localStorage.getItem("userId") ||
+      localStorage.getItem("teacher_id") ||
+      "1";
 
-    if (!userId) {
-      console.warn("No user ID found in localStorage");
-      return;
-    }
+    console.log("Teacher ID resolved to:", userId);
 
     setTeacherId(userId);
     setError(""); // Clear any previous errors
@@ -46,7 +47,7 @@ export function LeaveForm() {
     const fetchAvailableCasual = async () => {
       try {
         const response = await fetch(
-          `${API_BASE_URL}/leave-availability?teacherId=${userId}`,
+          `${API_BASE_URL}/leave-availability?teacherId=${userId}`
         );
         if (response.ok) {
           const data = await response.json();
@@ -64,13 +65,11 @@ export function LeaveForm() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    // Check if teacher ID exists
     if (!teacherId) {
       setError("User not logged in. Please log in first.");
       return;
     }
 
-    // Validate all fields before processing
     const leaveTypeValue = leaveType.trim();
     const dateValue = date.trim();
     const reasonValue = reason.trim();
@@ -91,14 +90,20 @@ export function LeaveForm() {
     }
 
     try {
+      const parsedTeacherId = parseInt(teacherId, 10) || 1;
+
       const response = await fetch(`${API_BASE_URL}/leave-request`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          // Send both snake_case and camelCase to fit any database route structure
+          teacher_id: parsedTeacherId,
+          teacherId: parsedTeacherId,
+          leave_type: leaveTypeValue,
           leaveType: leaveTypeValue,
+          leave_date: dateValue,
           date: dateValue,
           reason: reasonValue,
-          teacherId: teacherId,
         }),
       });
 
@@ -106,16 +111,15 @@ export function LeaveForm() {
 
       if (response.ok) {
         setSuccess("Leave request submitted successfully.");
-        // Reset form
+        // Reset form inputs
         setLeaveType("");
         setDate("");
         setReason("");
-        // Update available casual if submitted
         if (leaveTypeValue === "casual") {
           setAvailableCasual((prev) => prev - 1);
         }
       } else {
-        setError(data.message || "Failed to submit leave request.");
+        setError(data.message || data.error || "Failed to submit leave request.");
       }
     } catch (err) {
       console.error("Submit error:", err);

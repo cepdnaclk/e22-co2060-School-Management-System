@@ -14,6 +14,7 @@ import { Input } from '@/app/components/ui/input';
 import { Avatar, AvatarFallback } from '@/app/components/ui/avatar';
 import { Progress } from '@/app/components/ui/progress';
 import { TimetableBuilder } from '@/app/components/TimetableBuilder';
+import { PendingLeaves } from '@/app/components/PendingLeaves';
 import {
   Dialog,
   DialogContent,
@@ -110,35 +111,39 @@ const ClassBucketCard = ({ bucket, onDropStudent, onRequestDelete, onClick }: { 
   else if (fillPercentage > 75) progressColor = "bg-amber-500";
 
   return (
-    <div 
-        ref={drop} 
-        onClick={() => onClick(bucket.id)} // 2. Trigger Navigation on Click
-        className={`group relative p-4 rounded-xl border-2 transition-all h-full flex flex-col cursor-pointer ${isOver ? 'border-indigo-500 bg-indigo-50 shadow-md scale-[1.02]' : 'border-gray-200 bg-white hover:border-indigo-300 hover:shadow-lg'}`}
+    <div
+      ref={drop}
+      onClick={() => onClick(bucket.class_name)} // Pass the name instead of the ID
+      className={`group relative p-4 rounded-xl border-2 transition-all h-full flex flex-col cursor-pointer ${isOver ? "border-indigo-500 bg-indigo-50 shadow-md scale-[1.02]" : "border-gray-200 bg-white hover:border-indigo-300 hover:shadow-lg"}`}
     >
-      
       {/* Delete Class Button */}
       <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-        <Button 
-            variant="ghost" 
-            size="icon" 
-            className="h-6 w-6 text-gray-400 hover:text-red-600 hover:bg-red-50"
-            onClick={(e) => {
-                e.stopPropagation(); // 3. IMPORTANT: Stop click from triggering navigation when deleting
-                onRequestDelete(bucket.id);
-            }}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-6 w-6 text-gray-400 hover:text-red-600 hover:bg-red-50"
+          onClick={(e) => {
+            e.stopPropagation(); // 3. IMPORTANT: Stop click from triggering navigation when deleting
+            onRequestDelete(bucket.id);
+          }}
         >
-            <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-4 w-4" />
         </Button>
       </div>
 
       <div className="flex justify-between items-start mb-3 pr-6">
         <div>
-          <h3 className="font-bold text-gray-900 text-lg group-hover:text-indigo-600 transition-colors">{bucket.class_name}</h3>
+          <h3 className="font-bold text-gray-900 text-lg group-hover:text-indigo-600 transition-colors">
+            {bucket.class_name}
+          </h3>
           <div className="flex items-center gap-1 text-xs text-gray-500 mb-1">
             <Users className="h-3 w-3" />
             <span>{bucket.teacher_name || "Unassigned"}</span>
           </div>
-          <Badge variant="outline" className="text-[10px] font-normal bg-gray-50 text-gray-600 border-gray-200">
+          <Badge
+            variant="outline"
+            className="text-[10px] font-normal bg-gray-50 text-gray-600 border-gray-200"
+          >
             {bucket.room_number || "No Room"}
           </Badge>
         </div>
@@ -146,15 +151,23 @@ const ClassBucketCard = ({ bucket, onDropStudent, onRequestDelete, onClick }: { 
 
       <div className="space-y-1 mb-4">
         <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-            <span>Capacity</span>
-            <span>{currentCount}/{capacity}</span>
+          <span>Capacity</span>
+          <span>
+            {currentCount}/{capacity}
+          </span>
         </div>
-        <Progress value={fillPercentage} className={`h-1.5`} indicatorClassName={progressColor} />
+        <Progress
+          value={fillPercentage}
+          className={`h-1.5`}
+          indicatorClassName={progressColor}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-[120px] max-h-[200px] space-y-1 bg-gray-50/50 rounded-lg p-2 border border-gray-100 shadow-inner">
         {bucket.students && bucket.students.length > 0 ? (
-          bucket.students.map((s: any) => <StudentItem key={s.id} student={s} sourceId={bucket.id} />)
+          bucket.students.map((s: any) => (
+            <StudentItem key={s.id} student={s} sourceId={bucket.id} />
+          ))
         ) : (
           <div className="h-full flex flex-col items-center justify-center text-xs text-gray-400 italic">
             <Download className="h-4 w-4 mb-1 opacity-50" />
@@ -372,9 +385,12 @@ export function PrincipalDashboard() {
   };
 
   // --- 5. NAVIGATION HANDLER ---
-const handleClassClick = (classId: string) => {
-    navigate(`/homeroom/${classId}`); 
-  };
+const handleClassClick = (className: string) => {
+  if (!className) return;
+  // Turns "Grade 11 - A" or "11-A" into a clean "11-A" for the URL
+  const formattedRoute = className.replace("Grade ", "").replace(/\s/g, "");
+  navigate(`/homeroom/${formattedRoute}`);
+};
 
   const handleMoveStudent = (studentId: any, sourceId: any, targetClassId: any) => {
     if (sourceId === targetClassId) return;
@@ -948,6 +964,8 @@ const handleAutoAssign = () => {
             <Separator className="my-8" />
 
             <TimetableBuilder />
+
+            <PendingLeaves />
 
             <div className="grid grid-cols-4 gap-4 pb-10">
               <Card className="border border-gray-200 shadow-sm">
