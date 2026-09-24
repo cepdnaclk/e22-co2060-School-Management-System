@@ -999,29 +999,62 @@ app.get("/users", (req, res) => {
   });
 });
 
-// POST: Add a new user account
+// POST: Add a new user account (with auto-profile creation)
 app.post("/users", (req, res) => {
-  const { name, email, password, role } = req.body;
+  const { name, email, password, role, enrolledClass } = req.body;
 
-  // Simple Validation
   if (!email || !password || !role) {
-    return res
-      .status(400)
-      .json({ message: "Email, Password, and Role are required." });
+    return res.status(400).json({ message: "Email, Password, and Role are required." });
   }
 
-  const sql =
-    "INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)";
+  // Get a connection for the transaction
+  db.getConnection((err, connection) => {
+    if (err) return res.status(500).json({ error: "Database connection failed" });
 
-  db.query(sql, [name, email, password, role], (err, result) => {
-    if (err) {
-      console.error(err);
-      if (err.code === "ER_DUP_ENTRY") {
-        return res.status(409).json({ message: "Email already exists." });
+    connection.beginTransaction((err) => {
+      if (err) {
+        connection.release();
+        return res.status(500).json({ error: "Transaction start failed" });
       }
-      return res.status(500).json(err);
-    }
-    res.json({ message: "User added successfully", id: result.insertId });
+
+      // 1. Insert into the main `users` table
+      connection.query("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)", [name, email, password, role], (err, userResult) => {
+        if (err) {
+          return connection.rollback(() => {
+            connection.release();
+            if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "Email already exists." });
+            res.status(500).json(err);
+          });
+        }
+
+        // 2. Check role and insert into specific profile table
+        if (role === 'teacher') {
+          connection.query("INSERT INTO teachers (name, email) VALUES (?, ?)", [name, email], (err) => {
+            if (err) return connection.rollback(() => { connection.release(); res.status(500).json(err); });
+            commitTransaction();
+          });
+        } else if (role === 'student') {
+          connection.query("INSERT INTO students (name, email, enrolled_class) VALUES (?, ?, ?)", [name, email, enrolledClass || 'Unassigned'], (err) => {
+            if (err) return connection.rollback(() => { connection.release(); res.status(500).json(err); });
+            commitTransaction();
+          });
+        } else {
+           // Admin or Principal
+           commitTransaction();
+        }
+
+        // 3. Finalize the transaction
+        function commitTransaction() {
+          connection.commit((err) => {
+            if (err) {
+              return connection.rollback(() => { connection.release(); res.status(500).json({ error: "Commit failed" }); });
+            }
+            connection.release();
+            res.json({ message: "User account and profile created successfully", id: userResult.insertId });
+          });
+        }
+      });
+    });
   });
 });
 
