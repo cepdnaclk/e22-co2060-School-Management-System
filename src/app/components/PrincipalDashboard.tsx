@@ -1261,3 +1261,53 @@ const handleAutoAssign = () => {
     </DndProvider>
   );
 }
+
+
+
+
+// Reusable function to calculate and update GPA automatically
+const updateStudentGPA = async (studentId, semester) => {
+    try {
+        // 1. Fetch all scores for this student in this semester
+        const [marks] = await db.promise().query(
+            `SELECT score FROM student_scores WHERE student_id = ? AND semester = ?`,
+            [studentId, semester]
+        );
+
+        // If all scores were deleted, set GPA to 0
+        if (marks.length === 0) {
+            await db.promise().query(
+                `UPDATE student_gpa SET gpa = 0.00 WHERE student_id = ? AND semester = ?`,
+                [studentId, semester]
+            );
+            return 0.00;
+        }
+
+        // 2. Calculate grade points based on standard 4.0 scale
+        let totalGradePoints = 0;
+        marks.forEach(mark => {
+            const s = mark.score;
+            if (s >= 85) totalGradePoints += 4.0;
+            else if (s >= 75) totalGradePoints += 3.3; // B+
+            else if (s >= 65) totalGradePoints += 2.7; // B
+            else if (s >= 50) totalGradePoints += 2.0; // C
+            else totalGradePoints += 0.0;              // F
+        });
+
+        const finalGpa = (totalGradePoints / marks.length).toFixed(2);
+
+        // 3. Save or update the final GPA in the database
+        await db.promise().query(
+            `INSERT INTO student_gpa (student_id, semester, gpa) 
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE gpa = VALUES(gpa)`,
+            [studentId, semester, finalGpa]
+        );
+
+        return finalGpa;
+    } catch (err) {
+        console.error("Error automatically updating GPA:", err);
+        throw err;
+    }
+};
+

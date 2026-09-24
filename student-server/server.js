@@ -157,6 +157,7 @@ db.getConnection((err, connection) => {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`,
   ];
+// Determine the current semester based on today's date
 
   // Execute all table creations sequentially
   const initializeDatabase = async () => {
@@ -406,6 +407,75 @@ app.post("/attendance", (req, res) => {
     res.json({ message: "Attendance updated" });
   });
 });
+
+
+
+const getCurrentSemester = () => {
+    const today = new Date();
+    const month = today.getMonth(); // 0 = January, 11 = December
+    const year = today.getFullYear();
+
+    // Adjust these months based on your school's actual academic calendar
+    if (month >= 7 && month <= 11) { 
+        // August (7) to December (11)
+        return `Fall ${year}`;
+    } else if (month >= 0 && month <= 4) { 
+        // January (0) to May (4)
+        return `Spring ${year}`;
+    } else { 
+        // June (5) to July (6)
+        return `Summer ${year}`;
+    }
+};
+
+const updateStudentGPA = async (studentId, semester) => {
+    try {
+        // 1. Fetch all scores for this student in this semester
+        const [marks] = await db.promise().query(
+            `SELECT score FROM student_subjects WHERE student_id = ? AND semester = ?`,
+            [studentId, semester]
+        );
+
+        // If all scores were deleted, set GPA to 0
+        if (marks.length === 0) {
+            await db.promise().query(
+                `UPDATE student_gpa_history SET gpa = 0.00 WHERE student_id = ? AND semester = ?`,
+                [studentId, semester]
+            );
+            return 0.00;
+        }
+
+        // 2. Calculate grade points based on standard 4.0 scale
+        let totalGradePoints = 0;
+        marks.forEach(mark => {
+            const s = mark.score;
+            if (s >= 85) totalGradePoints += 4.0;
+            else if (s >= 75) totalGradePoints += 3.3; // B+
+            else if (s >= 65) totalGradePoints += 2.7; // B
+            else if (s >= 50) totalGradePoints += 2.0; // C
+            else totalGradePoints += 0.0;              // F
+        });
+
+        const finalGpa = (totalGradePoints / marks.length).toFixed(2);
+
+        // 3. Save or update the final GPA in the database
+        await db.promise().query(
+            `INSERT INTO student_gpa_history (student_id, semester, gpa) 
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE gpa = VALUES(gpa)`,
+            [studentId, semester, finalGpa]
+        );
+
+        return finalGpa;
+    } catch (err) {
+        console.error("Error automatically updating GPA:", err);
+        throw err;
+    }
+};
+
+
+
+
 
 // 3. POST: Mark All Present
 app.post("/attendance/mark-all", (req, res) => {
@@ -700,6 +770,9 @@ app.post("/api/student-marks", async (req, res) => {
     return res.status(400).json({ message: "Missing required data." });
   }
 
+  // Generate the semester automatically based on today's date
+  const currentSemester = getCurrentSemester(); 
+
   try {
     const verifyQuery = `
       SELECT c.homeroom_teacher_id 
@@ -708,43 +781,45 @@ app.post("/api/student-marks", async (req, res) => {
       WHERE s.id = ?
     `;
 
-    db.query(verifyQuery, [student_id], (err, results) => {
-      if (err) return res.status(500).json({ error: "Database error during verification." });
+    const [results] = await db.promise().query(verifyQuery, [student_id]);
       
-      if (results.length === 0) {
-        return res.status(404).json({ error: "Student or class not found." });
-      }
+    if (results.length === 0) {
+      return res.status(404).json({ error: "Student or class not found." });
+    }
 
-      if (parseInt(teacher_id) !== results[0].homeroom_teacher_id) {
-        return res.status(403).json({ 
-          error: "Unauthorized: Only the homeroom teacher can update marks." 
-        });
-      }
-
-      // Updated standard MySQL syntax for bulk insert/update
-      const insertQuery = `
-        INSERT INTO student_subjects (student_id, subject_id, score) 
-        VALUES ?
-        ON DUPLICATE KEY UPDATE score = VALUES(score)
-      `;
-
-      const values = marks.map(mark => [student_id, mark.subject_id, mark.score]);
-
-      db.query(insertQuery, [values], (insertErr) => {
-        if (insertErr) {
-          console.error("MySQL Insert Error:", insertErr); // Will print exact issue to your backend terminal
-          return res.status(500).json({ error: "Failed to save marks." });
-        }
-        
-        res.status(200).json({ message: "Marks successfully updated." });
+    if (parseInt(teacher_id) !== results[0].homeroom_teacher_id) {
+      return res.status(403).json({ 
+        error: "Unauthorized: Only the homeroom teacher can update marks." 
       });
+    }
+
+    // FIXED: Added 'semester' to the INSERT columns and VALUES
+    // Change 'student_subjects' to your actual table name if different
+    const insertQuery = `
+      INSERT INTO student_subjects (student_id, subject_id, score, semester) 
+      VALUES ?
+      ON DUPLICATE KEY UPDATE score = VALUES(score)
+    `;
+    
+    // FIXED: Pushing currentSemester into the values array
+    const values = marks.map(mark => [student_id, mark.subject_id, mark.score, currentSemester]);
+
+    await db.promise().query(insertQuery, [values]);
+    
+    // Calculate GPA AFTER marks are successfully saved
+    const updatedGpa = await updateStudentGPA(student_id, currentSemester);
+    
+    res.status(200).json({ 
+        message: "Marks successfully updated.",
+        gpa: updatedGpa 
     });
 
-  } catch (error) {
-    console.error("Save Marks Error:", error);
-    res.status(500).json({ error: "Internal server error." });
+  } catch (err) {
+    console.error("Server Error Detailed:", err); 
+    res.status(500).json({ error: "Failed to process marks." });
   }
 });
+
 
 // GET: Fetch students and their marks for a specific homeroom teacher
 app.get("/api/homeroom/:teacher_id/students", (req, res) => {
