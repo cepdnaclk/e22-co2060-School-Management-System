@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect,useRef } from "react";
 import { API_BASE_URL } from "../../apiConfig";
 import { useNavigate } from "react-router-dom";
 import {
@@ -56,6 +56,7 @@ const Sparkline = ({ data }: { data: number[] }) => {
 
 export function HomeroomManagement() {
   const navigate = useNavigate();
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const [studentList, setStudentList] = useState<any[]>([]);
   const [absentees, setAbsentees] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,7 +74,7 @@ export function HomeroomManagement() {
   const [currentClass, setCurrentClass] = useState<string>("Loading...");
   const [hasHomeroom, setHasHomeroom] = useState<boolean>(true);
 
-  // 1. Fetch Teacher's assigned class on load
+  // 1. Fetch Teacher's assigned class on load or when date changes
   useEffect(() => {
     const init = async () => {
       setLoading(true);
@@ -88,7 +89,7 @@ export function HomeroomManagement() {
           const targetClass = classData.className;
           setCurrentClass(targetClass);
 
-          // 2. Fetch specific students for this specific class
+          // 2. Fetch specific students and attendance for this date
           await fetchData(targetClass);
           await fetchAbsentees(targetClass);
         } else {
@@ -103,37 +104,23 @@ export function HomeroomManagement() {
     init();
   }, [currentDate]);
 
+  // --- UPDATED: Uses the proper dynamic endpoint with the date parameter ---
   const fetchData = async (targetClass: string) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/classes/with-students`);
+      const res = await fetch(
+        `${API_BASE_URL}/homeroom/${encodeURIComponent(targetClass)}?date=${currentDate}`
+      );
       const data = await res.json();
 
       if (Array.isArray(data)) {
-        const currentBucket = data.find((b: any) => {
-          if (!b.class_name) return false;
-          const cleanDbName = b.class_name.replace(/\s/g, "").toLowerCase();
-          const cleanTargetName = targetClass.replace(/\s/g, "").toLowerCase();
-          return cleanDbName === cleanTargetName;
-        });
-
-        if (currentBucket && currentBucket.students) {
-          const formattedStudents = currentBucket.students.map(
-            (student: any) => ({
-              id: student.id,
-              name: student.name,
-              today_status: null,
-              attendance_rate: 100,
-              absence_count: 0,
-            }),
-          );
-          setStudentList(formattedStudents);
-        } else {
-          setStudentList([]);
-        }
+        setStudentList(data);
+      } else {
+        setStudentList([]);
       }
       setLoading(false);
     } catch (err) {
       console.error("Failed to fetch students:", err);
+      setLoading(false);
     }
   };
 
@@ -256,12 +243,37 @@ export function HomeroomManagement() {
               </div>
               <div className="col-span-4 flex justify-center">
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 px-4 py-3 bg-white border-2 border-gray-200 rounded-lg cursor-pointer">
-                    <Calendar className="h-5 w-5 text-[#1e3a8a]" />
-                    <span className="text-sm font-semibold text-gray-900">
+                  
+                  {/* --- UPDATED: Date Picker UI --- */}
+                  <div 
+                    className="relative flex items-center gap-2 px-4 py-3 bg-white border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-400 transition-colors"
+                    onClick={() => {
+                      try {
+                        // Forces the native calendar popup to open
+                        dateInputRef.current?.showPicker();
+                      } catch (e) {
+                        // Fallback for older browsers
+                        dateInputRef.current?.focus();
+                      }
+                    }}
+                  >
+                    <Calendar className="h-5 w-5 text-[#1e3a8a] pointer-events-none" />
+                    
+                    <input
+                      ref={dateInputRef}
+                      type="date"
+                      value={currentDate}
+                      onChange={(e) => setCurrentDate(e.target.value)}
+                      // We hide the input completely since we are triggering it via JS
+                      className="absolute w-0 h-0 opacity-0 overflow-hidden" 
+                    />
+                    
+                    <span className="text-sm font-semibold text-gray-900 pointer-events-none">
                       {displayDate}
                     </span>
                   </div>
+                  {/* ---------------------------------- */}
+                  
                 </div>
               </div>
               <div className="col-span-4 flex justify-end gap-3">

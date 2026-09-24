@@ -256,8 +256,7 @@ export function EnhancedStudentDashboard() { // Defaulting to ID 1 for testing
                 <div className="w-8 h-8 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center">
                   <Brain className="h-4 w-4 text-white" />
                 </div>
-                <CardTitle>AI-Powered Focus Areas</CardTitle>
-                <Badge className="ml-auto bg-gradient-to-r from-cyan-500 to-blue-500 text-white">AI Insights</Badge>
+                <CardTitle>Focus Areas</CardTitle>
               </div>
             </CardHeader>
             <CardContent>
