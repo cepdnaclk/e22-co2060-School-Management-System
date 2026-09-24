@@ -872,7 +872,7 @@ app.post("/classes", (req, res) => {
   }
 
   const sql =
-    "INSERT INTO classes (class_name, room_number, id) VALUES (?, ?, ?)";
+    "INSERT INTO classes (class_name, room_number, homeroom_teacher_id) VALUES (?, ?, ?)";
 
   db.query(sql, [className, roomNumber, teacherValue], (err, result) => {
     if (err) {
@@ -1707,5 +1707,21 @@ app.get("/timetable/:classId", (req, res) => {
       return res.status(500).json({ error: "Database error" });
     }
     return res.json(result);
+  });
+});
+
+// GET: Check if a teacher has an assigned homeroom in the 'classes' table
+app.get("/api/teacher-homeroom/:teacherId", (req, res) => {
+  const teacherId = req.params.teacherId;
+  const sql = "SELECT class_name FROM classes WHERE homeroom_teacher_id = ?";
+  
+  db.query(sql, [teacherId], (err, results) => {
+    if (err) return res.status(500).json({ error: "Database error" });
+    
+    if (results.length > 0 && results[0].class_name) {
+      res.json({ hasHomeroom: true, className: results[0].class_name });
+    } else {
+      res.json({ hasHomeroom: false, className: null });
+    }
   });
 });
