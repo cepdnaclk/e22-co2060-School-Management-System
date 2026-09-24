@@ -238,8 +238,6 @@ app.delete("/students/:id", (req, res) => {
   });
 });
 
-// GET: Fetch Dashboard Data for a specific Student
-// DEBUGGING VERSION of the Dashboard Endpoint
 // GET: Fetch Dashboard Data (Crash-Proof Version)
 app.get("/student-dashboard/:id", (req, res) => {
   const studentId = req.params.id;
@@ -250,11 +248,11 @@ app.get("/student-dashboard/:id", (req, res) => {
     "SELECT * FROM students WHERE id = ?",
     [studentId],
     (err, result) => {
-      if (err) return res.status(500).json(err); // Return immediately on error
+      if (err) return res.status(500).json(err);
       if (result.length === 0) return res.status(404).json("Student not found");
 
       responseData.profile = result[0];
-      const studentClass = result[0].enrolled_class || ""; // Handle empty class
+      const studentClass = result[0].enrolled_class || ""; 
 
       // 2. Get Class Teacher
       db.query(
@@ -262,14 +260,10 @@ app.get("/student-dashboard/:id", (req, res) => {
         [studentClass],
         (err, teacherResult) => {
           if (err) {
-            console.log(
-              "Teacher table error (skipping teacher data):",
-              err.message,
-            );
-            responseData.teacher = null; // Don't crash, just skip teacher data
+            console.log("Teacher table error:", err.message);
+            responseData.teacher = null; 
           } else {
-            responseData.teacher =
-              teacherResult.length > 0 ? teacherResult[0] : null;
+            responseData.teacher = teacherResult.length > 0 ? teacherResult[0] : null;
           }
 
           // 3. Get GPA History
@@ -284,9 +278,12 @@ app.get("/student-dashboard/:id", (req, res) => {
                 responseData.gpaHistory = gpaResult;
               }
 
-              // 4. Get Subject Strengths
+              // 4. Get Subject Strengths (Updated with JOIN)
               db.query(
-                "SELECT subject, score FROM student_subjects WHERE student_id = ?",
+                `SELECT c.subject_name AS subject, ss.score 
+                 FROM student_subjects ss
+                 JOIN curriculum_subjects c ON ss.subject_id = c.id
+                 WHERE ss.student_id = ?`,
                 [studentId],
                 (err, subResult) => {
                   if (err) {
@@ -310,15 +307,15 @@ app.get("/student-dashboard/:id", (req, res) => {
 
                       // Send whatever data we managed to collect
                       res.json(responseData);
-                    },
+                    }
                   );
-                },
+                }
               );
-            },
+            }
           );
-        },
+        }
       );
-    },
+    }
   );
 });
 
