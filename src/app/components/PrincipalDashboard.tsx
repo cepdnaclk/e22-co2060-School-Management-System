@@ -33,6 +33,7 @@ import {
 } from "@/app/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/app/components/ui/table';
 
+
 // --- 1. DRAGGABLE STUDENT ITEM ---
 const StudentItem = ({ student, sourceId }: { student: any, sourceId: string }) => {
   const [{ isDragging }, drag] = useDrag(() => ({
@@ -202,6 +203,7 @@ export function PrincipalDashboard() {
   // Teacher Modals
   const [isAddTeacherOpen, setIsAddTeacherOpen] = useState(false);
   const [newTeacher, setNewTeacher] = useState({ name: '', email: '', subject: '' });
+  const [subjects, setSubjects] = useState<any[]>([]); // <--- NEW: State for Subject Dropdown
   const [showFacultyList, setShowFacultyList] = useState(false);
   const [faculty, setFaculty] = useState([]);
   
@@ -211,6 +213,8 @@ export function PrincipalDashboard() {
   const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean, type: 'class' | 'teacher', id: string | null }>({ open: false, type: 'class', id: null });
   
   const [showSettings, setShowSettings] = useState(false);
+  // ac setings state
+  const [editSettings, setEditSettings] = useState({ academicYear: '', startDate: '', endDate: '', workingDays: '', holidays: '' });  
 
   useEffect(() => {
     const initData = async () => {
@@ -297,6 +301,16 @@ export function PrincipalDashboard() {
     }
   }, [isClassModalOpen]);
 
+  // --- NEW: Fetch Subjects when "Add Teacher" modal opens ---
+  useEffect(() => {
+    if (isAddTeacherOpen) {
+      fetch(`${API_BASE_URL}/subjects`)
+        .then(res => res.json())
+        .then(data => setSubjects(data))
+        .catch(err => console.error("Error fetching subjects:", err));
+    }
+  }, [isAddTeacherOpen]);
+
   // --- HANDLERS ---
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -324,6 +338,11 @@ export function PrincipalDashboard() {
 
   const handleAddTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newTeacher.subject) {
+      alert("Please select a subject.");
+      return;
+    }
+
     try {
         const res = await fetch(`${API_BASE_URL}/teachers`, {
             method: 'POST',
@@ -428,6 +447,36 @@ const handleClassClick = (className: string) => {
         });
     }
   };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+  e.preventDefault();
+  try {
+    const res = await fetch(`${API_BASE_URL}/settings/academic`, {
+      method: 'POST', // Updated to match your backend
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editSettings)
+    });
+
+    if (res.ok) {
+      setShowSettings(false);
+      
+      // Refresh dashboard data
+      const dashRes = await fetch(`${API_BASE_URL}/principal/dashboard`);
+      const dashData = await dashRes.json();
+      setDashboardData(dashData);
+      
+      setSuccessDialog({
+        open: true,
+        title: "Settings Updated",
+        message: "The academic year settings have been successfully saved."
+      });
+    } else {
+      alert("Failed to update settings.");
+    }
+  } catch (err) {
+    console.error("Error saving settings:", err);
+  }
+};
 
   const handleFinalizePlacement = async () => {
     const placements: any[] = [];
@@ -693,17 +742,29 @@ const handleAutoAssign = () => {
                           <label className="text-sm font-medium">
                             Subject Specialty
                           </label>
-                          <Input
-                            placeholder="e.g. Physics"
+                          <Select
+                            onValueChange={(val) => setNewTeacher({ ...newTeacher, subject: val })}
                             value={newTeacher.subject}
-                            onChange={(e) =>
-                              setNewTeacher({
-                                ...newTeacher,
-                                subject: e.target.value,
-                              })
-                            }
                             required
-                          />
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select Subject" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {subjects.length > 0 ? (
+                                subjects.map((sub: any) => (
+                                  // Using subject_name as the value, but displaying both name and grade_category
+                                  <SelectItem key={sub.id} value={sub.subject_name}>
+                                    {sub.subject_name} (Grades {sub.grade_category})
+                                  </SelectItem>
+                                ))
+                              ) : (
+                                <SelectItem value="none" disabled>
+                                  No subjects found in DB
+                                </SelectItem>
+                              )}
+                            </SelectContent>
+                          </Select>
                         </div>
                         <Button type="submit" className="w-full bg-indigo-600">
                           Register Teacher
@@ -1067,30 +1128,104 @@ const handleAutoAssign = () => {
           </DialogContent>
         </Dialog>
 
+        {/* 1. THE TRIGGER BUTTON (In your left sidebar) */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full mt-4 text-xs"
+          onClick={() => {
+            // Note: Ensure `settings` maps to the actual keys returned by your dashboard GET route
+            setEditSettings({
+              academicYear: settings.academic_year || settings.currentSession || '',
+              startDate: settings.start_date || settings.startDate ? new Date(settings.startDate).toISOString().split('T')[0] : '',
+              endDate: settings.end_date || settings.endDate ? new Date(settings.endDate).toISOString().split('T')[0] : '',
+              workingDays: settings.total_working_days || settings.workingDays || '',
+              holidays: settings.holidays || ''
+            });
+            setShowSettings(true);
+          }}
+        >
+          <Settings className="h-3 w-3 mr-2" /> Settings
+        </Button>
+
+        {/* 2. THE MODAL (Place near the bottom with your other Dialogs) */}
         <Dialog open={showSettings} onOpenChange={setShowSettings}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>Configure Academic Settings</DialogTitle>
+              <DialogDescription className="hidden">
+                Update the academic session, dates, and working days.
+              </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 pt-4">
-              <p className="text-sm text-gray-500">
-                Settings logic connected to DB.
-              </p>
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowSettings(false)}
-                >
-                  Close
-                </Button>
+            <form onSubmit={handleSaveSettings} className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Academic Year</label>
+                <Input
+                  placeholder="e.g. 2025/2026"
+                  value={editSettings.academicYear}
+                  onChange={(e) => setEditSettings({ ...editSettings, academicYear: e.target.value })}
+                  required
+                />
               </div>
-            </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Start Date</label>
+                  <Input
+                    type="date"
+                    value={editSettings.startDate}
+                    onChange={(e) => setEditSettings({ ...editSettings, startDate: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">End Date</label>
+                  <Input
+                    type="date"
+                    value={editSettings.endDate}
+                    onChange={(e) => setEditSettings({ ...editSettings, endDate: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Working Days</label>
+                  <Input
+                    type="number"
+                    placeholder="e.g. 200"
+                    value={editSettings.workingDays}
+                    onChange={(e) => setEditSettings({ ...editSettings, workingDays: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Holidays</label>
+                  <Input
+                    type="number"
+                    placeholder="e.g. 30"
+                    value={editSettings.holidays}
+                    onChange={(e) => setEditSettings({ ...editSettings, holidays: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:justify-end mt-4">
+                <Button type="button" variant="outline" onClick={() => setShowSettings(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700">
+                  Save Settings
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
-
         {/* Faculty List with DELETE button */}
         <Dialog open={showFacultyList} onOpenChange={setShowFacultyList}>
-          <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-5xl w-full max-h-[80vh] overflow-y-auto overflow-x-hidden">
             <DialogHeader>
               <DialogTitle>Faculty Directory</DialogTitle>
             </DialogHeader>
