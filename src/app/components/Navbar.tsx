@@ -1,4 +1,6 @@
-import { useNavigate, useLocation } from "react-router-dom"; // 1. Import Router Hooks
+import { useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { API_BASE_URL } from "../../apiConfig";
 import {
   GraduationCap,
   Bell,
@@ -12,27 +14,29 @@ import {
 
 interface NavbarProps {
   currentView: string | null;
-  setView: (view: any) => void; // We keep this to prevent errors, but won't use it
+  setView: (view: any) => void;
   onLogout: () => void;
 }
 
 export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
-  const navigate = useNavigate(); // 2. Hook to change pages
-  const location = useLocation(); // 3. Hook to see current page
-  console.log("Currentview:", currentView); // Debugging line to check current path
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // 4. Define the paths for each role
+  // NEW STATE: Track if the teacher has an assigned homeroom
+  const [hasHomeroom, setHasHomeroom] = useState(false);
 
-  // const getNavItems = () => {
-  //     return [
-  //       { id: 'principal', name: 'Principal', path: '/principal', icon: <Shield className="w-4 h-4 mr-2"/> },
-  //       { id: 'homeroom', name: 'Homeroom', path: '/homeroom', icon: <Users className="w-4 h-4 mr-2"/> },
-  //       { id: 'grading', name: 'Teacher', path: '/teacher-dash', icon: <ClipboardList className="w-4 h-4 mr-2"/> },
-  //       { id: 'student', name: 'Student', path: '/student', icon: <LayoutDashboard className="w-4 h-4 mr-2"/> },
-  //       { id: 'admin', name: 'Admin', path: '/admin', icon: <Shield className="w-4 h-4 mr-2"/> },
-  //       { id: 'analytics', name: 'Analytics', path: '/analytics', icon: <BarChart2 className="w-4 h-4 mr-2"/> },
-  //     ];
-  //   };
+  // Check the database for homeroom assignment on load
+  useEffect(() => {
+    if (currentView === "teacherDash") {
+      const teacherId = localStorage.getItem("loggedInUserId");
+      if (teacherId) {
+        fetch(`${API_BASE_URL}/api/teacher-homeroom/${teacherId}`)
+          .then((res) => res.json())
+          .then((data) => setHasHomeroom(data.hasHomeroom))
+          .catch((err) => console.error(err));
+      }
+    }
+  }, [currentView]);
 
   const getNavItems = () => {
     switch (currentView) {
@@ -44,18 +48,6 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
             path: "/principal",
             icon: <Shield className="w-4 h-4 mr-2" />,
           },
-          // {
-          //   id: "analytics",
-          //   name: "Analytics",
-          //   path: "/analytics",
-          //   icon: <BarChart2 className="w-4 h-4 mr-2" />,
-          // },
-          // {
-          //   id: "TimeTable",
-          //   name: "Time Table",
-          //   path: "/teacher-dash",
-          //   icon: <ClipboardList className="w-4 h-4 mr-2" />,
-          // },
           {
             id: "ReliefAllocation",
             name: "Relief Allocation",
@@ -64,13 +56,17 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
           },
         ];
       case "teacherDash":
-        return [
-          {
+        const teacherItems = [];
+        // Only push the Homeroom tab if they are assigned to a class in the DB
+        if (hasHomeroom) {
+          teacherItems.push({
             id: "homeroom",
             name: "Homeroom",
             path: "/homeroom",
             icon: <Users className="w-4 h-4 mr-2" />,
-          },
+          });
+        }
+        teacherItems.push(
           {
             id: "leaveForm",
             name: "Leave Form",
@@ -89,7 +85,8 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
             path: "/teacher-dash",
             icon: <ClipboardList className="w-4 h-4 mr-2" />,
           },
-        ];
+        );
+        return teacherItems;
       case "admin":
         return [
           {
@@ -125,7 +122,6 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
     <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
       <div className="max-w-[1600px] mx-auto px-6">
         <div className="flex items-center justify-between h-16">
-          {/* Brand Logo */}
           <div className="flex items-center gap-8">
             <div
               className="flex items-center gap-2 cursor-pointer"
@@ -139,27 +135,20 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
               </span>
             </div>
 
-            {/* Navigation Links */}
             <div className="hidden md:flex items-center gap-6">
               {navItems.map((item) => {
-                // Check if this tab is active
                 const isActive = location.pathname === item.path;
-
                 return (
                   <button
                     key={item.id}
-                    onClick={() => navigate(item.path)} // <--- 5. KEY FIX: Use navigate(), not setView()
+                    onClick={() => navigate(item.path)}
                     className={`text-sm font-medium transition-colors relative h-16 flex items-center ${
                       isActive
                         ? "text-blue-600"
                         : "text-gray-500 hover:text-gray-900"
                     }`}
                   >
-                    {/* Optional: Show icon if you want */}
-                    {/* {item.icon} */}
                     {item.name}
-
-                    {/* Active Underline */}
                     {isActive && (
                       <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />
                     )}
@@ -169,7 +158,6 @@ export function Navbar({ currentView, setView, onLogout }: NavbarProps) {
             </div>
           </div>
 
-          {/* Right Side Icons */}
           <div className="flex items-center gap-4">
             <button
               onClick={onLogout}
