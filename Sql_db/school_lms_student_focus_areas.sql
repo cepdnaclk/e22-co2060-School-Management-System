@@ -31,7 +31,7 @@ CREATE TABLE `student_focus_areas` (
   PRIMARY KEY (`id`),
   KEY `student_id` (`student_id`),
   CONSTRAINT `student_focus_areas_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -40,7 +40,7 @@ CREATE TABLE `student_focus_areas` (
 
 LOCK TABLES `student_focus_areas` WRITE;
 /*!40000 ALTER TABLE `student_focus_areas` DISABLE KEYS */;
-INSERT INTO `student_focus_areas` VALUES (1,1,'Calculus - Integration','low','high'),(2,1,'Essay Structure','medium','high'),(3,1,'Organic Chemistry','medium','medium');
+INSERT INTO `student_focus_areas` VALUES (1,1,'Calculus - Integration','low','high'),(2,1,'Essay Structure','medium','high'),(3,1,'Organic Chemistry','medium','medium'),(4,11,'Practice recommended for Mathematics','medium','medium'),(5,11,'Practice recommended for Chemistry','medium','medium');
 /*!40000 ALTER TABLE `student_focus_areas` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -53,4 +53,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-09-22 19:43:06
+-- Dump completed on 2026-09-25  4:01:37
