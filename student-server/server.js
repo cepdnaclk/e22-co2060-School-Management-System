@@ -207,35 +207,137 @@ app.get("/students", (req, res) => {
 });
 
 // POST: Add a new student
-app.post("/students", (req, res) => {
-  const sql =
-    "INSERT INTO students (`name`, `email`, `enrolled_class`, `status`) VALUES (?)";
-  const values = [
-    req.body.name,
-    req.body.email,
-    req.body.enrolledClass, // Note: Matches React state name
-    req.body.status,
-  ];
-  db.query(sql, [values], (err, data) => {
-    if (err) return res.status(500).json(err);
-    return res.json("Student has been created successfully.");
-  });
+app.post("/students", async (req, res) => {
+  console.log("Incoming student data:", req.body); // Add this line
+
+  const { name, email, password, enrolledClass, status } = req.body;
+  
+  if (!email || !password) {
+    return res.status(400).json({ message: "Email and password are required." });
+  }
+
+  if (!email || !password) {
+    return res.status(400).json({ message: "Email and password are required." });
+  }
+
+  try {
+    // HERE IS THE HASHING
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    db.getConnection((err, connection) => {
+      if (err) return res.status(500).json({ error: "Database connection failed" });
+
+      connection.beginTransaction((err) => {
+        if (err) {
+          connection.release();
+          return res.status(500).json({ error: "Transaction start failed" });
+        }
+
+        // 1. Insert into users table (using the HASHED password)
+        const userSql = "INSERT INTO users (`name`, `email`, `password`, `role`) VALUES (?, ?, ?, 'student')";
+        connection.query(userSql, [name, email, hashedPassword], (err, userResult) => {
+          if (err) {
+            return connection.rollback(() => {
+              connection.release();
+              if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "Email already exists in users." });
+              return res.status(500).json(err);
+            });
+          }
+
+          // 2. Insert into students table
+          const studentSql = "INSERT INTO students (`name`, `email`, `enrolled_class`, `status`) VALUES (?, ?, ?, ?)";
+          const studentValues = [name, email, enrolledClass || "Unassigned", status || "Active"];
+
+          connection.query(studentSql, studentValues, (err, studentResult) => {
+            if (err) {
+              return connection.rollback(() => {
+                connection.release();
+                if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "Student record already exists." });
+                return res.status(500).json(err);
+              });
+            }
+
+            // 3. Commit both writes together
+            connection.commit((err) => {
+              if (err) {
+                return connection.rollback(() => {
+                  connection.release();
+                  return res.status(500).json({ error: "Transaction commit failed" });
+                });
+              }
+
+              connection.release();
+              return res.status(201).json({ message: "Student account created successfully." });
+            });
+          });
+        });
+      });
+    });
+  } catch (hashError) {
+    console.error("Hashing error:", hashError);
+    return res.status(500).json({ error: "Failed to secure password" });
+  }
 });
 
 // PUT: Update a student
 app.put("/students/:id", (req, res) => {
   const id = req.params.id;
-  const sql =
-    "UPDATE students SET `name`= ?, `email`= ?, `enrolled_class`= ?, `status`= ? WHERE id = ?";
-  const values = [
-    req.body.name,
-    req.body.email,
-    req.body.enrolledClass,
-    req.body.status,
-  ];
-  db.query(sql, [...values, id], (err, data) => {
-    if (err) return resres.status(500).json(err);
-    return res.json("Student updated successfully.");
+  const { name, email, enrolledClass, status } = req.body;
+
+  if (!name || !email) {
+    return res.status(400).json({ message: "Name and email are required." });
+  }
+
+  db.getConnection((err, connection) => {
+    if (err) return res.status(500).json({ error: "Database connection failed" });
+
+    connection.beginTransaction((err) => {
+      if (err) {
+        connection.release();
+        return res.status(500).json({ error: "Transaction start failed" });
+      }
+
+      // 1. Fetch the old email
+      connection.query("SELECT email FROM students WHERE id = ?", [id], (err, results) => {
+        if (err || results.length === 0) {
+          return connection.rollback(() => {
+            connection.release();
+            res.status(err ? 500 : 404).json(err || { message: "Student not found." });
+          });
+        }
+
+        const oldEmail = results[0].email;
+
+        // 2. Update students table
+        const studentSql = "UPDATE students SET `name`= ?, `email`= ?, `enrolled_class`= ?, `status`= ? WHERE id = ?";
+        connection.query(studentSql, [name, email, enrolledClass, status, id], (err) => {
+          if (err) {
+            return connection.rollback(() => { connection.release(); res.status(500).json(err); });
+          }
+
+          // 3. Update users table using the old email to find the account
+          const userSql = "UPDATE users SET `name`= ?, `email`= ? WHERE `email` = ? AND `role` = 'student'";
+          connection.query(userSql, [name, email, oldEmail], (err) => {
+            if (err) {
+              return connection.rollback(() => {
+                connection.release();
+                if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "Email already taken." });
+                res.status(500).json(err);
+              });
+            }
+
+            // 4. Commit transaction
+            connection.commit((err) => {
+              if (err) return connection.rollback(() => { connection.release(); res.status(500).json({ error: "Commit failed" }); });
+              
+              connection.release();
+              return res.json({ message: "Student profile updated successfully." });
+            });
+          });
+        });
+      });
+    });
   });
 });
 // DELETE: Remove a student
@@ -549,13 +651,21 @@ app.get("/classes/with-students", (req, res) => {
             t.name AS teacher_name,
             s.id AS student_id, 
             s.name AS student_name, 
-            m.score AS student_grade, 
-            g.gpa AS student_gpa
+            (
+              SELECT AVG(m.score)
+              FROM student_subjects m
+              WHERE m.student_id = s.id
+            ) AS student_grade,
+            (
+              SELECT g.gpa
+              FROM student_gpa_history g
+              WHERE g.student_id = s.id
+              ORDER BY g.id DESC
+              LIMIT 1
+            ) AS student_gpa
         FROM classes c 
         LEFT JOIN teachers t ON c.homeroom_teacher_id = t.id
         LEFT JOIN students s ON c.class_name = s.enrolled_class
-        LEFT JOIN student_gpa_history g ON s.id = g.student_id
-        LEFT JOIN student_subjects m ON s.id = m.student_id
         ORDER BY c.class_name
     `;
 
@@ -1043,24 +1153,86 @@ app.post("/classes", (req, res) => {
   });
 });
 // POST: Add a New Teacher
-app.post("/teachers", (req, res) => {
-  const { name, email, subject } = req.body;
+app.post("/teachers", async (req, res) => {
+  const { name, email, subject, password } = req.body;
 
-  // Validate input
-  if (!name || !email) {
-    return res.status(400).json({ message: "Name and Email are required" });
+  if (!name || !email || !subject) {
+    return res.status(400).json({ message: "Name, email, and subject specialty are required." });
   }
 
-  const sql =
-    "INSERT INTO teachers (name, email, subject_specialty, status) VALUES (?, ?, ?, 'Active')";
+  // Use the provided password, or default to "teacher123"
+  const plainPassword = password || "teacher123";
 
-  db.query(sql, [name, email, subject], (err, result) => {
-    if (err) {
-      console.error("Error adding teacher:", err);
-      return res.status(500).json(err);
-    }
-    res.json({ message: "Teacher added successfully", id: result.insertId });
-  });
+  try {
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
+
+    db.getConnection((err, connection) => {
+      if (err) {
+        console.error("Connection pool error:", err);
+        return res.status(500).json({ error: "Database connection failed" });
+      }
+
+      connection.beginTransaction((transErr) => {
+        if (transErr) {
+          connection.release();
+          return res.status(500).json({ error: "Failed to begin transaction" });
+        }
+
+        // 1. Insert into users table
+        const userSql = `
+          INSERT INTO users (name, email, password, role)
+          VALUES (?, ?, ?, 'teacher')
+        `;
+
+        connection.query(userSql, [name, email, hashedPassword], (userErr, userResult) => {
+          if (userErr) {
+            return connection.rollback(() => {
+              connection.release();
+              if (userErr.code === "ER_DUP_ENTRY") {
+                return res.status(409).json({ message: "An account with this email already exists." });
+              }
+              return res.status(500).json({ error: "Failed to create user account", details: userErr });
+            });
+          }
+
+          // 2. Insert into teachers table
+          const teacherSql = `
+            INSERT INTO teachers (name, email, subject_specialty, status)
+            VALUES (?, ?, ?, 'Active')
+          `;
+
+          connection.query(teacherSql, [name, email, subject], (teacherErr, teacherResult) => {
+            if (teacherErr) {
+              return connection.rollback(() => {
+                connection.release();
+                return res.status(500).json({ error: "Failed to create teacher profile", details: teacherErr });
+              });
+            }
+
+            // 3. Commit transaction
+            connection.commit((commitErr) => {
+              if (commitErr) {
+                return connection.rollback(() => {
+                  connection.release();
+                  return res.status(500).json({ error: "Transaction commit failed" });
+                });
+              }
+
+              connection.release();
+              return res.status(201).json({
+                message: "Teacher account and profile created successfully",
+                userId: userResult.insertId,
+                teacherId: teacherResult.insertId,
+              });
+            });
+          });
+        });
+      });
+    });
+  } catch (hashError) {
+    console.error("Password hash error:", hashError);
+    return res.status(500).json({ error: "Failed to hash password" });
+  }
 });
 // DELETE: Remove a Teacher
 app.delete("/teachers/:id", (req, res) => {
