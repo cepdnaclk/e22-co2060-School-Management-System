@@ -524,22 +524,27 @@ export function AdminUserManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [gradeFilter, setGradeFilter] = useState("all");
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | number | null>(null);
-  const [newStudent, setNewStudent] = useState({ name: "", enrolledClass: "Grade 10", email: "", status: "active" });
-  const [deleteId, setDeleteId] = useState<string | number | null>(null);
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
-  const fetchStudents = () => {
-    fetch(`${API_BASE_URL}/students`)
-      .then((res) => res.json())
-      .then((data) => setRecords(data))
-      .catch((err) => console.error(err));
+  // Edit State
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [newStudent, setNewStudent] = useState({
+    name: "",
+    enrolledClass: "Grade 10-A",
+    email: "",
+    status: "active",
+    password: "", // Add the password field
+  });
+
+  // Track the ID of the student we MIGHT delete
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  // 1. Triggered when you click the trash icon
+  const confirmDelete = (id: string) => {
+    setDeleteId(id); // This opens the dialog
   };
 
-  useEffect(() => { fetchStudents(); }, []);
-
-  const confirmDelete = (id: string | number) => setDeleteId(id);
-
+  // 2. Triggered when you click "Continue" in the dialog
   const executeDelete = async () => {
     if (deleteId) {
       try {
@@ -574,15 +579,39 @@ export function AdminUserManagement() {
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch(`${API_BASE_URL}/students`, {
+      // 1. Create Student Record
+      const res = await fetch(`${API_BASE_URL}/students`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newStudent),
+        body: JSON.stringify({
+          name: newStudent.name,
+          email: newStudent.email,
+          enrolledClass: newStudent.enrolledClass,
+          status: newStudent.status,
+        }),
       });
-      fetchStudents();
-      setIsFormOpen(false);
-      setNewStudent({ name: "", email: "", enrolledClass: "Grade 10", status: "active" });
-    } catch (err) { console.error(err); }
+
+      if (res.ok) {
+        // 2. Automatically Create Login Account
+        await fetch(`${API_BASE_URL}/users`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: newStudent.name,
+            email: newStudent.email,
+            password: newStudent.password || "student123", // Use inputted password or fallback
+            role: "student",
+          }),
+        });
+
+        // Refresh the list automatically
+        window.location.reload();
+      } else {
+        alert("Failed to add student. Email might already exist.");
+      }
+    } catch (err) {
+      console.log(err);
+    }
   };
 
   const filteredRecords = records.filter((record) => {
@@ -623,35 +652,103 @@ export function AdminUserManagement() {
             <CardContent>
               <form onSubmit={editingId ? handleUpdateStudent : handleAddStudent}>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                  <Input
-                    placeholder="Full Name"
-                    required
-                    value={newStudent.name}
-                    onChange={(e) => setNewStudent({ ...newStudent, name: e.target.value })}
-                  />
-                  <Input
-                    type="email"
-                    placeholder="Email Address"
-                    required
-                    value={newStudent.email}
-                    onChange={(e) => setNewStudent({ ...newStudent, email: e.target.value })}
-                  />
-                  <Select value={newStudent.enrolledClass} onValueChange={(val) => setNewStudent({ ...newStudent, enrolledClass: val })}>
-                    <SelectTrigger><SelectValue placeholder="Select Class" /></SelectTrigger>
-                    <SelectContent>
-                      {["Grade 5","Grade 6","Grade 7","Grade 8","Grade 9","Grade 10","Grade 11","Grade 12"].map((g) => (
-                        <SelectItem key={g} value={g}>{g}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Select value={newStudent.status} onValueChange={(val) => setNewStudent({ ...newStudent, status: val })}>
-                    <SelectTrigger><SelectValue placeholder="Account Status" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="active"><span className="text-green-600">Active</span></SelectItem>
-                      <SelectItem value="pending"><span className="text-yellow-600">Pending</span></SelectItem>
-                      <SelectItem value="inactive"><span className="text-gray-500">Inactive</span></SelectItem>
-                    </SelectContent>
-                  </Select>
+                  {/* 1. Name */}
+                  <div className="space-y-2">
+                    <Input
+                      placeholder="Full Name"
+                      required
+                      value={newStudent.name}
+                      onChange={(e) =>
+                        setNewStudent({ ...newStudent, name: e.target.value })
+                      }
+                    />
+                  </div>
+
+                  {/* 2. Email */}
+                  <div className="space-y-2">
+                    <Input
+                      type="email"
+                      placeholder="Email Address"
+                      required
+                      value={newStudent.email}
+                      onChange={(e) =>
+                        setNewStudent({ ...newStudent, email: e.target.value })
+                      }
+                    />
+                  </div>
+
+                  {/* 3. Class Selection */}
+                  <div className="space-y-2">
+                    <Select
+                      value={newStudent.enrolledClass}
+                      onValueChange={(val) =>
+                        setNewStudent({ ...newStudent, enrolledClass: val })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Class" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Grade 5">Grade 5</SelectItem>
+                        <SelectItem value="Grade 6">Grade 6</SelectItem>
+                        <SelectItem value="Grade 7">Grade 7</SelectItem>
+                        <SelectItem value="Grade 8">Grade 8</SelectItem>
+                        <SelectItem value="Grade 9">Grade 9</SelectItem>
+                        <SelectItem value="Grade 10">Grade 10</SelectItem>
+                        <SelectItem value="Grade 11">Grade 11</SelectItem>
+                        <SelectItem value="Grade 12">Grade 12</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* 4. STATUS SELECTION (New Feature) */}
+                  <div className="space-y-2">
+                    <Select
+                      value={newStudent.status}
+                      onValueChange={(val) =>
+                        setNewStudent({ ...newStudent, status: val })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Account Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="active">
+                          <span className="flex items-center text-green-600">
+                            Active
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="pending">
+                          <span className="flex items-center text-yellow-600">
+                            Pending
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="inactive">
+                          <span className="flex items-center text-gray-500">
+                            Inactive
+                          </span>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* 5. PASSWORD (Only show when adding a new student) */}
+                  {!editingId && (
+                    <div className="space-y-2">
+                      <Input
+                        type="password"
+                        placeholder="Set Login Password"
+                        required
+                        value={newStudent.password}
+                        onChange={(e) =>
+                          setNewStudent({
+                            ...newStudent,
+                            password: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  )}
                 </div>
                 <div className="flex gap-2 justify-end">
                   <Button
@@ -661,7 +758,13 @@ export function AdminUserManagement() {
                     onClick={() => {
                       setIsFormOpen(false);
                       setEditingId(null);
-                      setNewStudent({ name: "", email: "", enrolledClass: "Grade 10", status: "active" });
+                      setNewStudent({
+                        name: "",
+                        email: "",
+                        enrolledClass: "Grade 10-A",
+                        status: "active",
+                        password: "", // Make sure to clear this too!
+                      });
                     }}
                   >
                     Cancel

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { API_BASE_URL } from "../../apiConfig";
-import { useNavigate } from 'react-router-dom'; // 1. Import Router Hook
+import { useNavigate } from 'react-router-dom';
 import { DndProvider, useDrag, useDrop } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
 import { Calendar, Users, BookOpen, Settings, TrendingUp,Shield ,Bell, Loader2, Plus, Search, Save, Download, AlertCircle, ChevronRight, Award, CheckCircle, ChevronLeft, Trash2, UserPlus, AlertTriangle } from 'lucide-react';
@@ -14,6 +14,7 @@ import { Input } from '@/app/components/ui/input';
 import { Avatar, AvatarFallback } from '@/app/components/ui/avatar';
 import { Progress } from '@/app/components/ui/progress';
 import { TimetableBuilder } from '@/app/components/TimetableBuilder';
+import { PendingLeaves } from '@/app/components/PendingLeaves';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +32,7 @@ import {
   SelectValue,
 } from "@/app/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/app/components/ui/table';
+
 
 // --- 1. DRAGGABLE STUDENT ITEM ---
 const StudentItem = ({ student, sourceId }: { student: any, sourceId: string }) => {
@@ -110,35 +112,39 @@ const ClassBucketCard = ({ bucket, onDropStudent, onRequestDelete, onClick }: { 
   else if (fillPercentage > 75) progressColor = "bg-amber-500";
 
   return (
-    <div 
-        ref={drop} 
-        onClick={() => onClick(bucket.id)} // 2. Trigger Navigation on Click
-        className={`group relative p-4 rounded-xl border-2 transition-all h-full flex flex-col cursor-pointer ${isOver ? 'border-indigo-500 bg-indigo-50 shadow-md scale-[1.02]' : 'border-gray-200 bg-white hover:border-indigo-300 hover:shadow-lg'}`}
+    <div
+      ref={drop}
+      onClick={() => onClick(bucket.class_name)} // Pass the name instead of the ID
+      className={`group relative p-4 rounded-xl border-2 transition-all h-full flex flex-col cursor-pointer ${isOver ? "border-indigo-500 bg-indigo-50 shadow-md scale-[1.02]" : "border-gray-200 bg-white hover:border-indigo-300 hover:shadow-lg"}`}
     >
-      
       {/* Delete Class Button */}
       <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity z-10">
-        <Button 
-            variant="ghost" 
-            size="icon" 
-            className="h-6 w-6 text-gray-400 hover:text-red-600 hover:bg-red-50"
-            onClick={(e) => {
-                e.stopPropagation(); // 3. IMPORTANT: Stop click from triggering navigation when deleting
-                onRequestDelete(bucket.id);
-            }}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-6 w-6 text-gray-400 hover:text-red-600 hover:bg-red-50"
+          onClick={(e) => {
+            e.stopPropagation(); // 3. IMPORTANT: Stop click from triggering navigation when deleting
+            onRequestDelete(bucket.id);
+          }}
         >
-            <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-4 w-4" />
         </Button>
       </div>
 
       <div className="flex justify-between items-start mb-3 pr-6">
         <div>
-          <h3 className="font-bold text-gray-900 text-lg group-hover:text-indigo-600 transition-colors">{bucket.class_name}</h3>
+          <h3 className="font-bold text-gray-900 text-lg group-hover:text-indigo-600 transition-colors">
+            {bucket.class_name}
+          </h3>
           <div className="flex items-center gap-1 text-xs text-gray-500 mb-1">
             <Users className="h-3 w-3" />
             <span>{bucket.teacher_name || "Unassigned"}</span>
           </div>
-          <Badge variant="outline" className="text-[10px] font-normal bg-gray-50 text-gray-600 border-gray-200">
+          <Badge
+            variant="outline"
+            className="text-[10px] font-normal bg-gray-50 text-gray-600 border-gray-200"
+          >
             {bucket.room_number || "No Room"}
           </Badge>
         </div>
@@ -146,15 +152,23 @@ const ClassBucketCard = ({ bucket, onDropStudent, onRequestDelete, onClick }: { 
 
       <div className="space-y-1 mb-4">
         <div className="flex justify-between text-[10px] text-gray-500 mb-1">
-            <span>Capacity</span>
-            <span>{currentCount}/{capacity}</span>
+          <span>Capacity</span>
+          <span>
+            {currentCount}/{capacity}
+          </span>
         </div>
-        <Progress value={fillPercentage} className={`h-1.5`} indicatorClassName={progressColor} />
+        <Progress
+          value={fillPercentage}
+          className={`h-1.5`}
+          indicatorClassName={progressColor}
+        />
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-[120px] max-h-[200px] space-y-1 bg-gray-50/50 rounded-lg p-2 border border-gray-100 shadow-inner">
         {bucket.students && bucket.students.length > 0 ? (
-          bucket.students.map((s: any) => <StudentItem key={s.id} student={s} sourceId={bucket.id} />)
+          bucket.students.map((s: any) => (
+            <StudentItem key={s.id} student={s} sourceId={bucket.id} />
+          ))
         ) : (
           <div className="h-full flex flex-col items-center justify-center text-xs text-gray-400 italic">
             <Download className="h-4 w-4 mb-1 opacity-50" />
@@ -189,6 +203,7 @@ export function PrincipalDashboard() {
   // Teacher Modals
   const [isAddTeacherOpen, setIsAddTeacherOpen] = useState(false);
   const [newTeacher, setNewTeacher] = useState({ name: '', email: '', subject: '' });
+  const [subjects, setSubjects] = useState<any[]>([]); 
   const [showFacultyList, setShowFacultyList] = useState(false);
   const [faculty, setFaculty] = useState([]);
   
@@ -198,6 +213,8 @@ export function PrincipalDashboard() {
   const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean, type: 'class' | 'teacher', id: string | null }>({ open: false, type: 'class', id: null });
   
   const [showSettings, setShowSettings] = useState(false);
+  // ac setings state
+  const [editSettings, setEditSettings] = useState({ academicYear: '', startDate: '', endDate: '', workingDays: '', holidays: '' });  
 
   useEffect(() => {
     const initData = async () => {
@@ -284,6 +301,16 @@ export function PrincipalDashboard() {
     }
   }, [isClassModalOpen]);
 
+  // --- NEW: Fetch Subjects when "Add Teacher" modal opens ---
+  useEffect(() => {
+    if (isAddTeacherOpen) {
+      fetch(`${API_BASE_URL}/subjects`)
+        .then(res => res.json())
+        .then(data => setSubjects(data))
+        .catch(err => console.error("Error fetching subjects:", err));
+    }
+  }, [isAddTeacherOpen]);
+
   // --- HANDLERS ---
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -311,6 +338,11 @@ export function PrincipalDashboard() {
 
   const handleAddTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newTeacher.subject) {
+      alert("Please select a subject.");
+      return;
+    }
+
     try {
         const res = await fetch(`${API_BASE_URL}/teachers`, {
             method: 'POST',
@@ -372,9 +404,12 @@ export function PrincipalDashboard() {
   };
 
   // --- 5. NAVIGATION HANDLER ---
-const handleClassClick = (classId: string) => {
-    navigate(`/homeroom/${classId}`); 
-  };
+const handleClassClick = (className: string) => {
+  if (!className) return;
+  // Turns "Grade 11 - A" or "11-A" into a clean "11-A" for the URL
+  const formattedRoute = className.replace("Grade ", "").replace(/\s/g, "");
+  navigate(`/homeroom/${formattedRoute}`);
+};
 
   const handleMoveStudent = (studentId: any, sourceId: any, targetClassId: any) => {
     if (sourceId === targetClassId) return;
@@ -412,6 +447,36 @@ const handleClassClick = (classId: string) => {
         });
     }
   };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+  e.preventDefault();
+  try {
+    const res = await fetch(`${API_BASE_URL}/settings/academic`, {
+      method: 'POST', // Updated to match your backend
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(editSettings)
+    });
+
+    if (res.ok) {
+      setShowSettings(false);
+      
+      // Refresh dashboard data
+      const dashRes = await fetch(`${API_BASE_URL}/principal/dashboard`);
+      const dashData = await dashRes.json();
+      setDashboardData(dashData);
+      
+      setSuccessDialog({
+        open: true,
+        title: "Settings Updated",
+        message: "The academic year settings have been successfully saved."
+      });
+    } else {
+      alert("Failed to update settings.");
+    }
+  } catch (err) {
+    console.error("Error saving settings:", err);
+  }
+};
 
   const handleFinalizePlacement = async () => {
     const placements: any[] = [];
@@ -677,17 +742,29 @@ const handleAutoAssign = () => {
                           <label className="text-sm font-medium">
                             Subject Specialty
                           </label>
-                          <Input
-                            placeholder="e.g. Physics"
+                          <Select
+                            onValueChange={(val) => setNewTeacher({ ...newTeacher, subject: val })}
                             value={newTeacher.subject}
-                            onChange={(e) =>
-                              setNewTeacher({
-                                ...newTeacher,
-                                subject: e.target.value,
-                              })
-                            }
                             required
-                          />
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select Subject" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {subjects.length > 0 ? (
+                                subjects.map((sub: any) => (
+                                  // Using subject_name as the value, but displaying both name and grade_category
+                                  <SelectItem key={sub.id} value={sub.subject_name}>
+                                    {sub.subject_name} (Grades {sub.grade_category})
+                                  </SelectItem>
+                                ))
+                              ) : (
+                                <SelectItem value="none" disabled>
+                                  No subjects found in DB
+                                </SelectItem>
+                              )}
+                            </SelectContent>
+                          </Select>
                         </div>
                         <Button type="submit" className="w-full bg-indigo-600">
                           Register Teacher
@@ -700,8 +777,8 @@ const handleAutoAssign = () => {
             </Card>
           </div>
 
-          {/* Main Content */}
-          <div className="flex-1 p-6 space-y-8 overflow-y-auto h-screen">
+          {/* Main Content - SCROLLBAR FIX APPLIED HERE */}
+          <div className="flex-1 p-6 space-y-8 pb-12">
             <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm flex justify-between items-center">
               <div>
                 <h1 className="text-2xl font-bold text-gray-900 mb-1">
@@ -949,6 +1026,8 @@ const handleAutoAssign = () => {
 
             <TimetableBuilder />
 
+            <PendingLeaves />
+
             <div className="grid grid-cols-4 gap-4 pb-10">
               <Card className="border border-gray-200 shadow-sm">
                 <CardContent className="p-4 flex items-center gap-3">
@@ -1049,30 +1128,85 @@ const handleAutoAssign = () => {
           </DialogContent>
         </Dialog>
 
+        
+        {/* 2. THE MODAL (Place near the bottom with your other Dialogs) */}
         <Dialog open={showSettings} onOpenChange={setShowSettings}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>Configure Academic Settings</DialogTitle>
+              <DialogDescription className="hidden">
+                Update the academic session, dates, and working days.
+              </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 pt-4">
-              <p className="text-sm text-gray-500">
-                Settings logic connected to DB.
-              </p>
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="outline"
-                  onClick={() => setShowSettings(false)}
-                >
-                  Close
-                </Button>
+            <form onSubmit={handleSaveSettings} className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Academic Year</label>
+                <Input
+                  placeholder="e.g. 2025/2026"
+                  value={editSettings.academicYear}
+                  onChange={(e) => setEditSettings({ ...editSettings, academicYear: e.target.value })}
+                  required
+                />
               </div>
-            </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Start Date</label>
+                  <Input
+                    type="date"
+                    value={editSettings.startDate}
+                    onChange={(e) => setEditSettings({ ...editSettings, startDate: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">End Date</label>
+                  <Input
+                    type="date"
+                    value={editSettings.endDate}
+                    onChange={(e) => setEditSettings({ ...editSettings, endDate: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Working Days</label>
+                  <Input
+                    type="number"
+                    placeholder="e.g. 200"
+                    value={editSettings.workingDays}
+                    onChange={(e) => setEditSettings({ ...editSettings, workingDays: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Holidays</label>
+                  <Input
+                    type="number"
+                    placeholder="e.g. 30"
+                    value={editSettings.holidays}
+                    onChange={(e) => setEditSettings({ ...editSettings, holidays: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:justify-end mt-4">
+                <Button type="button" variant="outline" onClick={() => setShowSettings(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700">
+                  Save Settings
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
-
         {/* Faculty List with DELETE button */}
         <Dialog open={showFacultyList} onOpenChange={setShowFacultyList}>
-          <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-5xl w-full max-h-[80vh] overflow-y-auto overflow-x-hidden">
             <DialogHeader>
               <DialogTitle>Faculty Directory</DialogTitle>
             </DialogHeader>
@@ -1127,3 +1261,53 @@ const handleAutoAssign = () => {
     </DndProvider>
   );
 }
+
+
+
+
+// Reusable function to calculate and update GPA automatically
+const updateStudentGPA = async (studentId, semester) => {
+    try {
+        // 1. Fetch all scores for this student in this semester
+        const [marks] = await db.promise().query(
+            `SELECT score FROM student_scores WHERE student_id = ? AND semester = ?`,
+            [studentId, semester]
+        );
+
+        // If all scores were deleted, set GPA to 0
+        if (marks.length === 0) {
+            await db.promise().query(
+                `UPDATE student_gpa SET gpa = 0.00 WHERE student_id = ? AND semester = ?`,
+                [studentId, semester]
+            );
+            return 0.00;
+        }
+
+        // 2. Calculate grade points based on standard 4.0 scale
+        let totalGradePoints = 0;
+        marks.forEach(mark => {
+            const s = mark.score;
+            if (s >= 85) totalGradePoints += 4.0;
+            else if (s >= 75) totalGradePoints += 3.3; // B+
+            else if (s >= 65) totalGradePoints += 2.7; // B
+            else if (s >= 50) totalGradePoints += 2.0; // C
+            else totalGradePoints += 0.0;              // F
+        });
+
+        const finalGpa = (totalGradePoints / marks.length).toFixed(2);
+
+        // 3. Save or update the final GPA in the database
+        await db.promise().query(
+            `INSERT INTO student_gpa (student_id, semester, gpa) 
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE gpa = VALUES(gpa)`,
+            [studentId, semester, finalGpa]
+        );
+
+        return finalGpa;
+    } catch (err) {
+        console.error("Error automatically updating GPA:", err);
+        throw err;
+    }
+};
+

@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 8.0.44, for Win64 (x86_64)
 --
--- Host: localhost    Database: school_lms
+-- Host: 127.0.0.1    Database: school_lms
 -- ------------------------------------------------------
 -- Server version	8.0.44
 
@@ -31,7 +31,7 @@ CREATE TABLE `classes` (
   UNIQUE KEY `class_name` (`class_name`),
   KEY `homeroom_teacher_id` (`homeroom_teacher_id`),
   CONSTRAINT `classes_ibfk_1` FOREIGN KEY (`homeroom_teacher_id`) REFERENCES `teachers` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -40,7 +40,7 @@ CREATE TABLE `classes` (
 
 LOCK TABLES `classes` WRITE;
 /*!40000 ALTER TABLE `classes` DISABLE KEYS */;
-INSERT INTO `classes` VALUES (1,'Grade 10-A',1,'Rm-101'),(3,'Grade 10',3,'10'),(7,'Grade 11 - A',NULL,'Rm 204');
+INSERT INTO `classes` VALUES (1,'Grade 10-A',1,'Rm-101'),(3,'Grade 10',3,'10'),(5,'Grade 10-B',5,'Rm 332'),(7,'Grade 11 - A',7,'Rm 204');
 /*!40000 ALTER TABLE `classes` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -53,4 +53,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-05-02 19:38:22
+-- Dump completed on 2026-09-25  4:01:36

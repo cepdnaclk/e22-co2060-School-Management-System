@@ -1,6 +1,6 @@
 -- MySQL dump 10.13  Distrib 8.0.44, for Win64 (x86_64)
 --
--- Host: localhost    Database: school_lms
+-- Host: 127.0.0.1    Database: school_lms
 -- ------------------------------------------------------
 -- Server version	8.0.44
 
@@ -30,7 +30,7 @@ CREATE TABLE `users` (
   `name` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `email` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=38 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -39,7 +39,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` VALUES (1,'admin@school.edu','admin123','principal','Principal Skinner'),(2,'teacher@school.edu','teach123','teacher','Mrs. Krabappel'),(5,'abc@abc.com','123','admin','abc'),(6,'robert@school.edu','chen123','teacher','Robert Chen'),(7,'sarah@school.edu','sarah123','teacher','Sarah Williams');
+INSERT INTO `users` VALUES (1,'admin@school.edu','$2b$10$wdAE4jWBWAUkVFePKqmi1e/N5NwtiHuNRci96iUTXKfjC6Byojmny','principal','Principal Skinner'),(2,'teacher@school.edu','$2b$10$wNVnBsTApFMYH.9bLJ0y6e7kOT1KfLCjEAeW7tGQNgE/GMIle7GiG','teacher','Mrs. Krabappel'),(5,'abc@abc.com','$2b$10$wXfIBiD20i1cwZfaRF3js.GzDbtYL/NBIcHaRfhja7bHjpI5FLUFK','admin','abc'),(6,'robert@school.edu','$2b$10$9AixTK3EtofkXenjRh9WX.JKD5XgGBB.k8.hh6suWpVB.1C2gwtcm','teacher','Robert Chen'),(7,'sarah@school.edu','$2b$10$sxXH7xK6PdDErJ.d1FF2f.XvPoebtxDVqaM6W6yV3afrkhVz6G9B.','teacher','Sarah Williams'),(23,'james@school.edu','$2b$10$IathkrWyXeCMFsXbR.9d1OoV2mD66Hhqxg9MDHWHVv3weNGLy1GEy','teacher','Mr. James Smith'),(24,'awda@gmail.com','$2b$10$c00X4VWMA/y7NGW9Ik8m7usmEY4xJDomIX.UW8OehjrrxPPAVZJfS','teacher','Dr. asdw'),(25,'jasohn@school.edu','$2b$10$vqiNgiNRIqGgZ2oPrvt7VONUeIFqe/PPg6t0oEhPpuzL93SUGcppa','teacher','John aDoe'),(26,'miawdyuru@gmail.com','$2b$10$HOo9qFx5M7qAA3F9A.FLPOulAq6C9iSPqxeR2O5.pQqhvsDA633/q','teacher','miyuru'),(27,'marie.c@school.edu','$2b$10$rqG5ocYvwG4.9ea/kVsiDOQWUWxrCQ/h1ivfhW5x3BYfRs.2zwBXW','teacher','Ms. Marie Curie'),(28,'charles.d@school.edu','$2b$10$.8vlNGBLjhH4Q3xvNRoSW.tX4mrpp7bNvTzm2UK/nsmGi3d8P56Qy','teacher','Mr. Charles Darwin'),(29,'alan.t@school.edu','$2b$10$LSzT3CGRJRqNOPqlvkv5rOLjQ1nH.QMQYXEZCM1ykOyNZHPI5qB8S','teacher','Dr. Alan Turing'),(30,'frida.k@school.edu','$2b$10$DmIsmcCCKJlFksqo/SmdpO50W9ufCoM9gDEfa3mVeQWi30lHBngdW','teacher','Mrs. Frida Kahlo'),(31,'usain.b@school.edu','$2b$10$.8KHFbKstNjIEZ8nTZ1VeOGI/5uFUs8fj8A91SAI1BJ4SehPYMUoi','teacher','Mr. Usain Bolt'),(32,'amelia.e@school.edu','$2b$10$K23memhWSKhKdmQ.JFlO5u09e3A0xoKMKnM9bUJd9ZYtTCtmAnURi','teacher','Ms. Amelia Earhart'),(33,'ada.l@school.edu','$2b$10$zx.z0mjzkSbc5FRbCU4D9uXLTwhzlAM2FfDJlkU9Ci46dOU.l7bHC','teacher','Ms. Ada Lovelace'),(34,'william.s@school.edu','$2b$10$Pjleapw1kVMsddjsNHZeheo2lZ/Ia4tLZZFYadzD3xOCmEfPDQpXu','teacher','Mr. William Shakespeare'),(35,'jane.g@school.edu','$2b$10$wheOrrAyLAX74T/IL8Kfc.p2edMo5vm3IY5XjaVTMFHl.fKWgpJ4i','teacher','Dr. Jane Goodall'),(36,'albert.e@school.edu','$2b$10$.hlEZS42BnUGKDVD5dDequXxhoNBi6JG7cB5moF64u16ZTVx/FRWm','teacher','Mr. Albert Einstein');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -52,4 +52,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-05-02 19:38:22
+-- Dump completed on 2026-09-25  4:01:37
