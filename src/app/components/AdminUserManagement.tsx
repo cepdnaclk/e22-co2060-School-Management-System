@@ -750,6 +750,25 @@ export function AdminUserManagement() {
                     </div>
                   )}
                 </div>
+
+                  {/* 5. PASSWORD (Only show when adding a new student) */}
+                  {!editingId && (
+                    <div className="space-y-2">
+                      <Input
+                        type="password"
+                        placeholder="Set Login Password"
+                        required
+                        value={newStudent.password}
+                        onChange={(e) =>
+                          setNewStudent({
+                            ...newStudent,
+                            password: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
                 <div className="flex gap-2 justify-end">
                   <Button
                     type="button"
