@@ -5,51 +5,133 @@ repository-name: e22-co2060-School-LMS
 title: STEP School Management System
 ---
 
-# STEP School Management System
+<!-- HERO BANNER -->
+<div style="background: radial-gradient(circle at top left, #4f46e5 0%, #312e81 100%); color: white; padding: 44px 32px; border-radius: 20px; margin-bottom: 35px; box-shadow: 0 15px 30px -10px rgba(79, 70, 229, 0.45); border: 1px solid rgba(255, 255, 255, 0.1);">
+  <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(8px); padding: 5px 14px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 16px;">
+    <span>⚡ Milestone 4 Release</span>
+    <span style="opacity: 0.6;">•</span>
+    <span>Production Architecture</span>
+  </div>
+  <h1 style="color: white; margin: 0 0 12px 0; font-size: 2.4rem; font-weight: 800; border: none; letter-spacing: -0.5px;">STEP School Management System</h1>
+  <p style="color: #c7d2fe; margin: 0; font-size: 1.1rem; line-height: 1.65; max-width: 820px;">
+    A web-based platform for coordinating school administration and academic workflows. STEP gives principals, administrators, teachers, and students a shared system for managing classes, users, attendance, marks, timetables, leave requests, announcements, and student progress.
+  </p>
+</div>
 
-The STEP School Management System is a web-based platform for coordinating school administration and academic workflows. It gives principals, administrators, teachers, and students a shared system for managing classes, users, attendance, marks, timetables, leave requests, announcements, and student progress.
+<!-- QUICK ACTION HUBS -->
+<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 40px;">
+  <a href="https://2yp-project.netlify.app/" target="_blank" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: #4f46e5; color: white; padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 13.5px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);">
+    <span>🚀 Live Project Site</span>
+  </a>
+  <a href="https://github.com/cepdnaclk/e22-co2060-School-Management-System" target="_blank" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: #0f172a; color: white; padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 13.5px;">
+    <span>📂 GitHub Repository</span>
+  </a>
+  <a href="http://www.ce.pdn.ac.lk/" target="_blank" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px; background: #059669; color: white; padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 13.5px;">
+    <span>🎓 Dept. of Computer Engineering</span>
+  </a>
+</div>
 
-## Project Goals
+---
+
+## 🎯 Project Goals
 
 The system is designed to reduce fragmented, paper-based administration and make academic information available to the people who need it. Its main goals are:
 
-- Centralize student, teacher, class, and academic records.
-- Provide role-specific dashboards and workflows.
-- Support attendance, grading, GPA tracking, and student intervention.
-- Reduce timetable conflicts through constraint-based schedule generation.
-- Simplify class placement and teacher relief management.
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin: 20px 0 35px 0;">
+  <div style="background: #f8fafc; border-left: 4px solid #4f46e5; padding: 16px; border-radius: 0 8px 8px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+    <strong style="color: #0f172a;">Centralized Records</strong><br>
+    <span style="font-size: 13.5px; color: #475569;">Unify student, teacher, class, and academic data in one secure location.</span>
+  </div>
+  <div style="background: #f8fafc; border-left: 4px solid #7c3aed; padding: 16px; border-radius: 0 8px 8px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+    <strong style="color: #0f172a;">Role-Specific Workflows</strong><br>
+    <span style="font-size: 13.5px; color: #475569;">Deliver targeted dashboards and permissions tailored to each user type.</span>
+  </div>
+  <div style="background: #f8fafc; border-left: 4px solid #0284c7; padding: 16px; border-radius: 0 8px 8px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+    <strong style="color: #0f172a;">Academic Tracking</strong><br>
+    <span style="font-size: 13.5px; color: #475569;">Support attendance, grading, continuous GPA tracking, and student intervention.</span>
+  </div>
+  <div style="background: #f8fafc; border-left: 4px solid #059669; padding: 16px; border-radius: 0 8px 8px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+    <strong style="color: #0f172a;">Constraint-Based Scheduling</strong><br>
+    <span style="font-size: 13.5px; color: #475569;">Reduce timetable conflicts through automated, heuristic schedule generation.</span>
+  </div>
+  <div style="background: #f8fafc; border-left: 4px solid #ea580c; padding: 16px; border-radius: 0 8px 8px 0; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+    <strong style="color: #0f172a;">Operational Efficiency</strong><br>
+    <span style="font-size: 13.5px; color: #475569;">Simplify class placement and streamline teacher relief management workflows.</span>
+  </div>
+</div>
 
-## Main Features
+---
 
-### Role-Based Workspaces
+## ✨ Main Features
 
-The application supports separate workflows for:
+### 👥 Role-Based Workspaces
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0 30px 0;">
+  <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background: white;">
+    <h4 style="margin: 0 0 10px 0; color: #1e293b;">👑 Principals</h4>
+    <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: #475569; line-height: 1.6;">
+      <li>School overview & faculty stats</li>
+      <li>Academic settings</li>
+      <li>Class placement & timetables</li>
+      <li>Leave review</li>
+    </ul>
+  </div>
+  <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background: white;">
+    <h4 style="margin: 0 0 10px 0; color: #1e293b;">🛡️ Administrators</h4>
+    <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: #475569; line-height: 1.6;">
+      <li>System user management</li>
+      <li>Account provisioning</li>
+      <li>Role assignment</li>
+    </ul>
+  </div>
+  <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background: white;">
+    <h4 style="margin: 0 0 10px 0; color: #1e293b;">👨‍🏫 Teachers</h4>
+    <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: #475569; line-height: 1.6;">
+      <li>Homeroom management</li>
+      <li>Attendance & grading</li>
+      <li>Digital leave requests</li>
+      <li>Timetable access</li>
+    </ul>
+  </div>
+  <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; background: white;">
+    <h4 style="margin: 0 0 10px 0; color: #1e293b;">🎓 Students</h4>
+    <ul style="margin: 0; padding-left: 18px; font-size: 13.5px; color: #475569; line-height: 1.6;">
+      <li>Personal dashboard</li>
+      <li>Marks & GPA history</li>
+      <li>Attendance tracking</li>
+      <li>Performance insights</li>
+    </ul>
+  </div>
+</div>
 
-- **Principals:** school overview, faculty statistics, academic settings, class placement, timetable management, and leave review.
-- **Administrators:** user and account management.
-- **Teachers:** dashboards, homeroom management, attendance, grading, leave requests, and timetable access.
-- **Students:** personal dashboard, marks, GPA history, attendance, timetable, and performance insights.
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 35px;">
+  <div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.04);">
+    <h3 style="margin-top: 0; color: #4f46e5; font-size: 1.2rem;">📚 Academic Management</h3>
+    <ul style="padding-left: 20px; color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 0;">
+      <li><strong>Student placement:</strong> Drag-and-drop class buckets.</li>
+      <li><strong>Manual timetable editing:</strong> Day and time-slot scheduling.</li>
+      <li><strong>Automatic timetable generation:</strong> Driven by teacher, room, section, and workload constraints.</li>
+      <li><strong>Marks entry:</strong> Real-time automatic GPA calculation.</li>
+      <li><strong>Focus areas:</strong> Automatically generated support areas for students.</li>
+    </ul>
+  </div>
 
-### Academic Management
+  <div style="background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.04);">
+    <h3 style="margin-top: 0; color: #0284c7; font-size: 1.2rem;">⚙️ Operational Management</h3>
+    <ul style="padding-left: 20px; color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 0;">
+      <li><strong>Accounts:</strong> User creation and strict role assignment.</li>
+      <li><strong>Directory:</strong> Teacher and class management workflows.</li>
+      <li><strong>Attendance:</strong> Mark individual students or whole classes.</li>
+      <li><strong>Faculty Leaves:</strong> Leave requests, pending review, and relief allocation.</li>
+      <li><strong>Communications:</strong> School announcements and activity data logs.</li>
+    </ul>
+  </div>
+</div>
 
-- Student placement into classes using drag-and-drop class buckets.
-- Manual timetable editing with day and time-slot scheduling.
-- Automatic timetable generation using teacher, room, section, daily-load, and workload constraints.
-- Marks entry with automatic GPA calculation.
-- Automatically generated focus areas for students who need additional support.
+---
 
-### Operational Management
+## 🏛️ Architecture
 
-- User account creation and role assignment.
-- Teacher and class management.
-- Attendance marking for individual students or whole classes.
-- Teacher leave requests and pending-leave review.
-- Relief allocation workflows.
-- School announcements and activity data.
-
-## Architecture
-
-The system uses three services:
+The system operates across three primary services, utilizing a decoupled architecture:
 
 ```mermaid
 flowchart LR
@@ -57,105 +139,3 @@ flowchart LR
     API --> DB[(MySQL school_lms database)]
     Browser -->|Schedule generation| Solver[FastAPI and OR-Tools solver]
     Solver --> Browser
-```
-
-| Layer | Technology | Default address | Source |
-| --- | --- | --- | --- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS | `http://localhost:5173` | `src/` |
-| Application API | Node.js, Express, MySQL2, bcrypt | `http://localhost:8081` | `student-server/server.js` |
-| Timetable solver | Python, FastAPI, OR-Tools CP-SAT | `http://localhost:8000` | `student-server/server.py` |
-| Database | MySQL 8 | `localhost:3306` | `Sql_db/` |
-
-The frontend entry point is `src/main.tsx`. Routing and persisted login state are managed in `src/app/App.tsx`. Feature pages and reusable UI primitives are under `src/app/components/`.
-
-## Development Setup
-
-### Requirements
-
-- Node.js 18 or newer
-- MySQL 8.x
-- Python 3.10 or newer
-- `pip`
-
-### Install Dependencies
-
-From the repository root:
-
-```powershell
-npm install
-Push-Location student-server
-npm install
-Pop-Location
-python -m pip install fastapi uvicorn pydantic ortools
-```
-
-Create a MySQL database named `school_lms`, then import the SQL files in `Sql_db/` if you need the supplied development data. The Express server also creates its core tables when it starts.
-
-### Start the Services
-
-Run each command in a separate terminal:
-
-```powershell
-# Frontend
-npm run dev
-```
-
-```powershell
-# Express API
-Push-Location student-server
-node server.js
-Pop-Location
-```
-
-```powershell
-# Timetable solver
-Push-Location student-server
-python server.py
-Pop-Location
-```
-
-Then open `http://localhost:5173`.
-
-For a production frontend build:
-
-```powershell
-npm run build
-```
-
-Detailed setup and contribution notes are available in [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md).
-
-## Data Model
-
-The main database entities are:
-
-- `users`: login accounts and roles.
-- `students`: student profiles and class assignments.
-- `teachers`: faculty profiles and homeroom assignments.
-- `classes`: class names, rooms, and homeroom teachers.
-- `attendance`: daily student attendance.
-- `curriculum_subjects`: subjects, grade categories, and weekly periods.
-- `student_subjects`: student marks by subject and semester.
-- `student_gpa_history`: calculated GPA history.
-- `student_focus_areas`: generated learning support areas.
-- `timetables` and `teacher_timetable`: master and teacher timetable views.
-- `leave_requests`, `announcements`, and `activity_logs`: operational records.
-
-## Testing Status
-
-The current repository does not yet contain configured automated frontend or backend test commands. The frontend production build can be checked with `npm run build`, and API workflows should be verified with the Express and MySQL services running.
-
-Known demo data includes sample login accounts documented in the root [README.md](../README.md). These accounts and the default local database credentials are for development only.
-
-## Team
-
-- E/22/303, Malindu Dinal Rajapaksha, [e22303@eng.pdn.ac.lk](mailto:e22303@eng.pdn.ac.lk)
-- E/22/296, Miyuru Priyashanka, [e22296@eng.pdn.ac.lk](mailto:e22296@eng.pdn.ac.lk)
-- E/22/301, Janith Rajakaruna, [e22301@eng.pdn.ac.lk](mailto:e22301@eng.pdn.ac.lk)
-- E/22/328, Anidu Rathnayaka, [e22328@eng.pdn.ac.lk](mailto:e22328@eng.pdn.ac.lk)
-
-## Links
-
-- [Live Project Site](https://2yp-project.netlify.app/){:target="_blank"}
-- [Repository](https://github.com/cepdnaclk/e22-co2060-School-Management-System){:target="_blank"}
-- [Department of Computer Engineering](http://www.ce.pdn.ac.lk/){:target="_blank"}
-- [University of Peradeniya](https://eng.pdn.ac.lk/){:target="_blank"}
